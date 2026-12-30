@@ -36,7 +36,7 @@ function rivals(c, reach) { const L = [], add = (ref, cx, cz, hx, hz, half, v, p
   for (const V of [list, guests]) for (const q of V) if (q.hx !== undefined) add(q, q.x - q.hx * q.half * .67, q.z - q.hz * q.half * .67, q.hx, q.hz, q.half, q.v, false); for (const q of own) if (q !== c) add(q, q.cx, q.cz, q.hx, q.hz, q.half, 0, false); for (const p of parkedOf(c.cx, c.cz)) add(p, p.x, p.z, p.dx, p.dz, p.half, 0, true); return L; }
 function move(c, dt) { // → 가장 센 충격(m/s)
   const sp = hyp(c.vx, c.vz) + Math.abs(c.w) * c.half, L = sp * dt, n = Math.max(1, Math.ceil(L / .15)), r = hwOf(c), e = Math.max(0, c.half - r), D = [e, 0, -e], y = H(c.cx, c.cz); let hit = 0; c.rammed = 0;
-  const X = escape(c.cx, c.cz); if (X) { c.cx += clamp(X[0] - c.cx, -dt * 4, dt * 4); c.cz += clamp(X[1] - c.cz, -dt * 4, dt * 4); c.vx *= .8; c.vz *= .8; sync(c); return 0; }
+  const X = escape(c.cx, c.cz, y); if (X) { c.cx += clamp(X[0] - c.cx, -dt * 4, dt * 4); c.cz += clamp(X[1] - c.cz, -dt * 4, dt * 4); c.vx *= .8; c.vz *= .8; sync(c); return 0; }
   phys.solo = true; gather(c.cx, c.cz, c.half + L + .4, y + .40, y + 1.45, null, null); phys.solo = false; const others = rivals(c, c.half + L + 1.5);
   const deep = () => { let m = 0; for (const d of D) m = Math.max(m, deepest(c.cx + c.hx * d, c.cz + c.hz * d, r)); return m; };
   for (let q = 0; q < n; q++) { const px = c.cx, pz = c.cz, py = c.yaw, was = deep(); c.cx += c.vx * dt / n; c.cz += c.vz * dt / n; c.yaw += c.w * dt / n; sync(c);
@@ -77,7 +77,7 @@ function mow(c) { const v = Math.abs(c.v), hw = hwOf(c), i = Math.floor(c.cx / 8
       const k = (hw + .26 - Math.abs(s)) * side, x = c.hz * k, z = -c.hx * k; p.x += x; p.z += z; if (!p.f && !p.cop) { p.ex += x; p.ez += z; p.idle = 0; } } }
 // ---------- 차 찾기 ----------
 const spotOf = (c, side) => { const s = spec(c); return at(c, (s.z[0] + s.z[1]) / 2 - .12, side * (s.hw + (c.tk ? .36 : .58))); };
-function open(c, side) { const [x, z] = spotOf(c, side), y = H(x, z); if (escape(x, z) || Math.abs(y - H(c.cx, c.cz)) > .8) return false; gather(x, z, .6, y + .44, y + 1.6, null, null); return deepest(x, z, .2) < .03; }
+function open(c, side) { const [x, z] = spotOf(c, side), y = H(x, z); if (escape(x, z, y) || Math.abs(y - H(c.cx, c.cz)) > .8) return false; gather(x, z, .6, y + .44, y + 1.6, null, null); return deepest(x, z, .2) < .03; }
 function find() { let b = null, bd = 1.3; const try_ = (ref, cx, cz, hx, hz, half, how, driver) => { if (!spec(ref) || ref.lock || ref.home?.lock || Math.abs(cx - bike.x) + Math.abs(cz - bike.z) > 7) return; const v = { k: ref.k, tk: ref.tk, cx, cz, hx, hz }, [f, s] = loc(v, bike.x, bike.z), d = hyp(Math.max(0, Math.abs(f) - half), Math.max(0, Math.abs(s) - spec(ref).hw)); if (d < bd && Math.abs(H(cx, cz) - bike.y) < 1.2) { const o = (ref.tk || ref.k === 5) && s < 0 ? [-1, 1].find(q => open(v, q)) : [1, -1].find(q => open(v, q)); if (!o) return; bd = d; b = { ref, how, driver, side: o, name: ref.k === 5 ? RIDE[ref.tk || 'd'].name : '차' }; } };
   for (const q of list) if (q.hx !== undefined && q.v < 4.5) try_(q, q.x - q.hx * q.half * .67, q.z - q.hz * q.half * .67, q.hx, q.hz, q.half, 0, true); for (const q of own) if (Math.abs(q.v) < 4.5) try_(q, q.cx, q.cz, q.hx, q.hz, q.half, 1, q.driver); for (const p of parkedOf(bike.x, bike.z)) { try_(p, p.x, p.z, p.dx, p.dz, p.half, 2, false); } return b; }
 // ---------- 뺏어 타는 동작 ----------

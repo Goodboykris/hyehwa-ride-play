@@ -9,7 +9,8 @@ const P = [], N = [], C = [], M = [], A = [], I = [];
 const MK = [], ML = []; let nest = 0; // 부품 경계: [인덱스 시작], 부품 굵기(m, -1이면 크기에서 계산)
 const mark = (l = -1) => { if (!nest) { MK.push(I.length); ML.push(l); } };
 const mid = (a, b, c) => Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
-const vtx = (p, n, c, e, u, v, m, s, a, b) => { P.push(p[0], p[1], p[2]); N.push(n[0], n[1], n[2]); C.push(c[0], c[1], c[2], e); M.push(u, v, m, s); A.push(a, b); return P.length / 3 - 1; };
+export const tag = { s: null /* 지하주차장 안쪽처럼 따로 표시할 면 */ };
+const vtx = (p, n, c, e, u, v, m, s, a, b) => { P.push(p[0], p[1], p[2]); N.push(n[0], n[1], n[2]); C.push(c[0], c[1], c[2], e); M.push(u, v, m, tag.s ?? s); A.push(a, b); return P.length / 3 - 1; };
 export const AW = 4096; const AQ = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches ? .5 : 1; let cv, cx, sx = 4, sy = 4, sh = 0, shelf = [];
 export const rec = { list: null, play: false, i: 0 };
 export function art(w, h, f) { if (rec.play) return rec.list[rec.i++] || [0, 0, 1, 1]; const s = 126 * (dm.as || 1), W = Math.min(1000, w * s | 0), Hh = Math.min(1000, h * s | 0); let v = null; for (const q of shelf) if (q.h >= Hh && q.h <= Hh * 1.3 + 8 && q.x + W + 6 <= AW && (!v || q.h < v.h)) v = q; if (!v) { v = { y: shelf.length ? shelf[shelf.length - 1].y + shelf[shelf.length - 1].h + 6 : 4, h: Hh, x: 4 }; shelf.push(v); } sx = v.x; sy = v.y; const r = [sx, sy, W, Hh]; cx.save(); cx.translate(sx, sy); cx.beginPath(); cx.rect(0, 0, W, Hh); cx.clip(); cx.scale(W, Hh); f(cx, W / Hh); cx.restore(); v.x += W + 6; if (sy + Hh > AW) console.warn('dm atlas full ' + (sy + Hh) + ' ' + W + 'x' + Hh); dm.used = shelf[shelf.length - 1].y + shelf[shelf.length - 1].h; if (rec.list) rec.list.push(r); return r; }
@@ -153,7 +154,7 @@ function mkMat() {
   const tx = new T.CanvasTexture(cv); tx.flipY = false; tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 12; dm.tx = tx;
   return mat(/* glsl */`attribute vec4 aC,aM;attribute vec2 aA;varying vec4 vC,vM;varying vec2 vA;varying vec3 vN;void main(){vC=aC;vM=aM;vA=aA;vN=normal;vW=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`, /* glsl */`
 varying vec4 vC,vM;varying vec2 vA;varying vec3 vN;uniform sampler2D uA;
-void main(){if(uIn>.5){vec3 q=rq(vW);if(q.x>-2.95&&q.x<9.42&&q.y>-3.45&&q.y<2.75&&q.z>-11.35&&(q.z<-.345||vM.z>3.5&&vM.z<4.5&&q.z<-.2))discard;}
+void main(){if(uGar>.5&&(vM.w<2.9||vM.w>3.1)&&gin(vW))discard;if(uIn>.5){vec3 q=rq(vW);if(q.x>-2.95&&q.x<9.42&&q.y>-3.45&&q.y<2.75&&q.z>-11.35&&(q.z<-.345||vM.z>3.5&&vM.z<4.5&&q.z<-.2))discard;}
  vec3 n=normalize(vN),V=vW-cameraPosition;float dist=length(V);V/=dist;if(dot(n,V)>0.)n=-n;vec3 a=vC.rgb,E=vec3(0.);float m=floor(vM.z+.5),u=vM.x,v=vM.y,nr=1.-smoothstep(25.,70.,dist),gl=0.;
  if(m==5.)a=texture2D(uA,vA).rgb;
  if(m==1.){vec2 b=vec2(u*4.6,v*13.);b.x+=step(1.,mod(b.y,2.))*.5;vec2 e=abs(fract(b)-.5);a*=mix(1.,(.55+.45*smoothstep(.5,.42,e.x)*smoothstep(.5,.38,e.y))*(.8+.4*h21(floor(b))),nr);}

@@ -2,7 +2,7 @@
 import { drunk } from './drunk.js';
 import * as T from 'three';
 import { G, propMat, clamp, lerp, reg } from './core.js';
-import { phys, gather, deepest, exz, support, escape, sweep } from './phys.js';
+import { phys, gather, deepest, exz, support, escape, sweep } from './phys.js'; import { garAt } from './garhole.js';
 import { hash } from './people.js';
 import { H, M, B, roads, nodes, at, blocked } from './world.js';
 const bad = { steps: 1, path: 1, busway: 1 }, RIDE = e => !bad[e.k] && !e.tun;
@@ -46,13 +46,13 @@ function fall(dt, s) { // 턱이면 바퀴·발이 따라가고, 그보다 높�
 const onPk = () => { const p = bike.pk; if (!p) return true; const s = Math.sin(p.yaw), c = Math.cos(p.yaw), a = bike.x - p.x, b = bike.z - p.z; return Math.abs(a * s + b * c) < 1.05 && Math.abs(a * c - b * s) < .3; }; // 자전거와 겹쳐 서 있으면 빠져나올 때까지 막지 않는다
 // 움직임을 12cm 이하로 쪼개 밀어내기. 자전거는 앞뒤 두 원, 사람은 한 원
 function solve(dt, vx, vz, two) {
-  const L = Math.hypot(vx, vz) * dt, n = Math.max(1, Math.ceil(L / .12)), lo = bike.y + (two ? .36 + Math.max(0, bike.pit) * .85 : .44), hi = bike.y + (two ? 1.7 : 1.72); phys.contact = 0; const e0 = escape(bike.x, bike.z); if (e0 && !(two && bike.auto)) { bike.x += clamp(e0[0] - bike.x, -dt * 3, dt * 3); bike.z += clamp(e0[1] - bike.z, -dt * 3, dt * 3); return; }
+  const L = Math.hypot(vx, vz) * dt, n = Math.max(1, Math.ceil(L / .12)), lo = bike.y + (two ? .36 + Math.max(0, bike.pit) * .85 : .44), hi = bike.y + (two ? 1.7 : 1.72); phys.contact = 0; const e0 = escape(bike.x, bike.z, bike.y); if (e0 && !(two && bike.auto)) { bike.x += clamp(e0[0] - bike.x, -dt * 3, dt * 3); bike.z += clamp(e0[1] - bike.z, -dt * 3, dt * 3); return; }
   gather(bike.x, bike.z, L + 1.3, lo, hi, hash, two || onPk() ? null : bike.pk); const parts = two ? [[.55, .2], [-.38, .22]] : [[0, .24]];
   for (let q = 0; q < n; q++) { const px = bike.x, pz = bike.z; let was = 0; for (const [d, r] of parts) was = Math.max(was, deepest(px + Math.sin(bike.yaw) * d, pz + Math.cos(bike.yaw) * d, r)); bike.x += vx * dt / n; bike.z += vz * dt / n; let left = 0;
     for (let it = 0; it < 5; it++) { left = 0; for (const [d, r] of parts) { const s = Math.sin(bike.yaw), c = Math.cos(bike.yaw), k = deepest(bike.x + s * d, bike.z + c * d, r); if (k <= .002) continue; phys.contact = 1; left = Math.max(left, k); const [X, Z] = exz(), p = deepest.p; if (p) { p.ex -= X * .6; p.ez -= Z * .6; p.idle = 0; } bike.x += X * (two ? .8 : 1); bike.z += Z * (two ? .8 : 1); if (two) bike.yaw += clamp((X * c - Z * s) * d * .9 / (d * d + .3), -.06, .06); } if (left < .004) break; }
     if (left > .12 && left > was - .001 && was < .12) { bike.x = px; bike.z = pz; break; } // 끼어서 못 나가는 틈으로는 들어가지 않는다
     // 걸어 오를 수 없는 급경사
-    const a = H(px, pz), b = H(bike.x, bike.z), l = Math.hypot(bike.x - px, bike.z - pz); if (l > .004 && b - a > l * 1.25 && b > bike.y - .3 && support(bike.x, bike.z, bike.y, .3) <= b + .01) { bike.x = px; bike.z = pz; phys.contact = 1; break; } } }
+    const a = H(px, pz), b = H(bike.x, bike.z), l = Math.hypot(bike.x - px, bike.z - pz); if (l > .004 && b - a > l * 1.25 && b > bike.y - .3 && garAt(px, pz, bike.y) === null && support(bike.x, bike.z, bike.y, .3) <= b + .01) { bike.x = px; bike.z = pz; phys.contact = 1; break; } } }
 function updateWalk(dt) {
   const k = keys, mz0 = k.joy ? k.jy : (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), mx0 = k.joy ? k.jx : (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), l = Math.hypot(mx0, mz0), m = l > 1 ? 1 / l : 1, mx = mx0 * m, mz = mz0 * m;
   bike.yaw += ((k.ArrowLeft ? 1 : 0) - (k.ArrowRight ? 1 : 0)) * 1.9 * dt; const s = Math.sin(bike.yaw), c = Math.cos(bike.yaw), zz = l > .1 && !bike.hold && bike.slow ? 1 : 0, S = Math.sin(bike.yaw + drunk.yaw * zz), C = Math.cos(bike.yaw + drunk.yaw * zz), sw = drunk.push * zz, top = bike.hold ? 0 : (bike.run || k.ShiftLeft || k.ShiftRight ? 4 : 1.7) * (bike.load ? .86 : 1) * bike.slow, e = Math.min(1, dt * 9);

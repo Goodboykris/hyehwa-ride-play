@@ -1,4 +1,4 @@
-// 지하주차장 감시 카메라 셋: 좌우로 천천히 돌며 붉은 부채꼴 안을 본다. 전기를 내리면 꺼진다
+// 지하주차장 감시 카메라 다섯: 좌우로 천천히 돌며 붉은 부채꼴 안을 본다. 전기를 내리면 꺼진다
 import * as T from 'three';
 import { G, propMat, reg } from './core.js';
 import { GAR } from './garhole.js';
@@ -9,7 +9,7 @@ import { fan } from './fan.js';
 import { sight } from './guard.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot, Y = GAR.y0 + 1.94, EYE = GAR.y0 + 1.76 /* 보·배관 밑에서 본다 */, A0 = Math.atan2(GAR.rx, GAR.rz) /* 틀의 a 방향이 세계에서 향하는 각 */;
 // [a, b, 가운데 방향(0 = 입구 쪽, π = 안쪽), 좌우로 도는 폭, 한 번 오가는 초]
-const L = [[3.8, -5.05, Math.PI, 1.05, 9], [-14.5, -5.05, Math.PI, 1.15, 11], [-19.2, -11.2, -2.45, 1.0, 9.5]], R = 8.5, HALF = .40, O = []; let clock = 0, rT = 0;
+const L = [[3.8, -5.05, Math.PI, 1.05, 9], [-14.5, -5.05, Math.PI, 1.15, 11], [20.3, -5.05, Math.PI, 1.15, 10], [2.0, -21.45, Math.PI, 1.15, 10.5], [22.3, -27.7, 2.18, 1.0, 9.5]], R = 8.5, HALF = .40, O = []; let clock = 0, rT = 0;
 export const cams = { on: true, sees: -1 /* 주인공을 보고 있는 카메라 번호 */, fast: 1, step, build, hide };
 function build(scene) { if (O.length) return; const g = new G().box(0, -.055, .03, .075, .075, .20, [.72, .73, .72]).box(0, -.02, .10, .09, .012, .10, [.60, .61, .60]).tube([0, -.02, .13], [0, -.02, .15], .024, .024, 10, [.01, .01, .012], 0, true).tube([0, 0, -.02], [0, .09, -.02], .012, .012, 6, [.5, .5, .5]).geo(), red = new G().box(.028, .012, .132, .012, .012, .006, [1, .05, .03], -3).geo(), m = propMat({ side: T.DoubleSide });
   for (const [a, b] of L) { const [x, z] = garXZ(a, b), M = [g, red].map(q => { const o = reg(new T.Mesh(q, m)); o.frustumCulled = false; o.visible = false; o.userData.mv = 1; scene.add(o); return o; }); O.push({ x, z, M, yaw: 0, f: fan(scene, [1, .16, .10], { R, half: HALF, NR: 9, near: .6, gain: .17 }) }); } }

@@ -1,5 +1,5 @@
 // 교수의 부탁: 동료 교수의 새 차를 훔친다. 페이데이의 카샵과 GTA 차량 강도처럼 준비 → 잠입 → 탈취 → 도주 → 전달로 이어진다
-// 1 차 주인을 미행해 키 신호 복사 → 2 지하주차장 잠입(경비원 둘, 카메라 셋, 분전함)과 문 따기 → 3 시동, 내려오는 셔터 → 4 추적기 신호 지우기 → 5 교수에게 넘기기
+// 1 차 주인을 미행해 키 신호 복사 → 2 지하주차장 잠입(경비원 셋, 카메라 다섯, 분전함)과 문 따기 → 3 시동, 내려오는 셔터 → 4 추적기 신호 지우기 → 5 교수에게 넘기기
 import { bike, keys } from './bike.js';
 import { hero, kit } from './fight.js';
 import { law, copSees, need } from './police.js';
@@ -16,7 +16,7 @@ import { scene as cut } from './scene.js';
 import { seek, loc } from './truck.js';
 import { veh } from './car.js';
 import { own, recycle, parkedOf } from './traffic.js';
-import { garAt, PIL } from './garhole.js';
+import { GAR, garAt, PIL } from './garhole.js';
 import { coupe, garCars, garXZ, garAB, INDOOR } from './garcars.js';
 import { quest } from './quest.js';
 import { guards, sight } from './guard.js';
@@ -27,7 +27,7 @@ import { prof } from './prof.js';
 const KEY = 'ride-quest2', $ = s => document.querySelector(s), hyp = Math.hypot, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), won = v => '₩' + v.toLocaleString('ko-KR');
 export const PAY = 500000, CLEAN = 200000, MINT = 100000;
 const GATE = { x: -49.6, z: -12.6, d: [.75, -.661] } /* 정문 앞 광장: 교수가 선 자리와 바라보는 쪽 */, STAND = 1.3 /* 마주 선 거리 */, NEAR = 4.2 /* 키 신호가 잡히는 거리 m */, FAST = 30 / 3.6 /* 추적기를 지우는 데 필요한 속도 m/s */;
-const lvl = () => Math.min(3, heist.done), PINS = () => 3 + Math.min(2, lvl()), COPY = () => 20 + lvl() * 3 /* 초 */, DARK = () => 42 - lvl() * 5, TRACK = () => 90 - lvl() * 8, WIPE = 32 /* 추적기를 다 지우기까지 달려야 하는 초 */; // 할 때마다 어려워진다
+const lvl = () => Math.min(3, heist.done), PINS = () => 3 + Math.min(2, lvl()), COPY = () => 20 + lvl() * 3 /* 초 */, DARK = () => 66 - lvl() * 6, TRACK = () => 90 - lvl() * 8, WIPE = 32 /* 추적기를 다 지우기까지 달려야 하는 초 */; // 할 때마다 어려워진다
 export const heist = { st: 0 /* 0 없음, 1 키 신호 복사, 2 잠입해 문 따기, 3 시동 걸고 주차장 빠져나가기, 4 추적기 지우기, 5 넘기러 가기, 6 넘기는 장면 */, done: 0, copy: 0, sus: 0, pin: 0, pos: 0, zone: [.6, .15], alarm: 0, ign: 0, power: true, sig: 1, left: 0, cond: 100, clean: true, near: false, label: '', pulling: false, btn: false, msg: '', msgT: 0, home: null, drop: null, build, step, draw, hud, tense: 0, dip: 0 /* 1인칭 눈높이를 낮추는 만큼 */, get offer() { return offer(); }, get goal() { return goal(); }, get ring() { return ring(); } };
 let wait = 0, siren = 0, honk = 0, yell = false, warned = 0, strikes = 0, wary = 0, grace = 0, stare = 0, spy = 0, eyed = 0, eye = 0, low = 0, out = true, posted = false, lost = false, call = 4, tick = 0, nag = 0, hid = false, shown = '', C = null, act = null, hp = 0, press = false, dark = 0, boxed = 0, bait = null, blow = '', noise = 0, ping = 0, fl = 1;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify([heist.st === 6 ? 6 : heist.st > 1 ? 2 : heist.st, heist.done, Math.round(heist.cond), heist.clean ? 1 : 0, 2])); } catch { /* 저장 불가 */ } };
@@ -48,7 +48,7 @@ function shots(lines, P, D) {
   const r = lines.map((text, i) => { const [c, t, a, fov] = SHOT[i === 0 ? 'wide' : i === n - 1 ? 'face' : mid[(i - 1) % 4]], A = at(...a, k); return { who: '교수', text, cam: pull(A, at(...c, k)), to: pull(A, at(...t, k)), at: A, fov }; });
   r.stand = [...s, Math.atan2(-D[0], -D[1])]; return r; }
 function accept() {
-  const L = !heist.done ? ['저기, 잠깐만요. 이쪽으로 좀 와 봐요.', '소문 들었어요. 이 동네에서 곤란한 일은 그쪽을 찾으면 된다면서요?', '내 동료 교수가 얼마 전에 차를 뽑았어요. 아주 비싼 빨간 쿠페. 점심때마다 그 자랑이에요.', '그 차, 나한테 가져와요. 그런데 요즘 차는 키 신호가 있어야 시동이 걸린대요.', '이 복사기를 줄게요. 그 양반 뒤에 바짝 붙어 걸으면 신호가 복사돼요. 지금 국제관 쪽으로 올라가고 있어요.', '겁이 많아서 자꾸 뒤를 돌아봐요. 들키면 안 돼요. 차는 국제관 지하주차장 맨 안쪽이에요.', '카메라도 돌고 경비원도 둘이에요. 흠집 없이 가져오면 오십만 원. 경찰은 절대 달고 오지 말고요.'] : ['또 만났네요. 이쪽으로 와요.', '그 양반, 보험금 받아서 똑같은 차를 또 뽑았어요. 그것도 같은 색으로.', '이번엔 겁을 먹어서 더 자주 뒤를 돌아봐요. 자물쇠도 바꿨다니까 시간이 더 걸릴 거예요.', '하던 대로 부탁해요. 조용히, 흠집 없이.'];
+  const L = !heist.done ? ['저기, 잠깐만요. 이쪽으로 좀 와 봐요.', '소문 들었어요. 이 동네에서 곤란한 일은 그쪽을 찾으면 된다면서요?', '내 동료 교수가 얼마 전에 차를 뽑았어요. 아주 비싼 빨간 쿠페. 점심때마다 그 자랑이에요.', '그 차, 나한테 가져와요. 그런데 요즘 차는 키 신호가 있어야 시동이 걸린대요.', '이 복사기를 줄게요. 그 양반 뒤에 바짝 붙어 걸으면 신호가 복사돼요. 지금 국제관 쪽으로 올라가고 있어요.', '겁이 많아서 자꾸 뒤를 돌아봐요. 들키면 안 돼요. 차는 국제관 지하주차장 오른쪽 맨 안쪽이에요.', '카메라도 돌고 경비원도 셋이에요. 흠집 없이 가져오면 오십만 원. 경찰은 절대 달고 오지 말고요.'] : ['또 만났네요. 이쪽으로 와요.', '그 양반, 보험금 받아서 똑같은 차를 또 뽑았어요. 그것도 같은 색으로.', '이번엔 겁을 먹어서 더 자주 뒤를 돌아봐요. 자물쇠도 바꿨다니까 시간이 더 걸릴 거예요.', '하던 대로 부탁해요. 조용히, 흠집 없이.'];
   const S = shots(L, [GATE.x, GATE.z], GATE.d); S[0].walk = [S.stand.slice(0, 3)]; cut.play({ shots: S, done: () => { begin(); cut.card('동료 교수의 새 차', '1단계 · 키 신호 복사하기'); } }); }
 const calmAll = () => { for (const g of guards) g.calm(); };
 function clear() { Object.assign(heist, { pin: 0, pos: 0, alarm: 0, ign: 0, sig: 1, left: 0, cond: 100, clean: true, power: true, drop: null }); pinNew(); siren = warned = grace = stare = spy = eyed = dark = boxed = hp = 0; yell = posted = false; bait = null; shutter.reset(); calmAll(); }
@@ -61,11 +61,11 @@ function tail(dt) {
   if (wary <= 0 && free()) { if (mark.st === 'look' && mark.sees) up = cl(1.45 - d / 12, .3, 1.3) * (bike.walk && sp < .3 && d > 5 ? .5 : 1); if (d < 1.4) up += .5; if (d < 7.5 && (sp > 3 && foot || bike.car)) up += .42; }
   const s0 = heist.sus; heist.sus = up ? heist.sus + up * dt : Math.max(0, heist.sus - dt * .12); if (s0 < .5 && heist.sus >= .5) sound.warn(.3);
   if (heist.sus >= 1) { heist.sus = 0; wary = 12; heist.copy *= .55; mark.flee(); sound.sting(); ch.shake += 1; if (++strikes > 1) { strikes = 0; heist.clean = false; talk.say('wit', '동료 교수', '또 당신이야? 안 되겠네, 신고합니다!', mark.mouth); if (!law.stars) report.shop([mark.x, mark.z], '성균관대 캠퍼스', '동료 교수'); } else talk.say('wit', '동료 교수', '아까부터 왜 자꾸 따라와요? 한 번만 더 그러면 신고합니다!', mark.mouth); }
-  if (heist.copy >= 1) { heist.st = 2; clear(); sound.coin(); note('copied', 7); phone('됐어요, 신호가 잡혔어요! 이제 국제관 지하주차장이에요. 입구 맞은편 벽의 분전함을 내리면 카메라가 꺼져요.', 1); save(); } }
+  if (heist.copy >= 1) { heist.st = 2; clear(); sound.coin(); note('copied', 7); phone('됐어요, 신호가 잡혔어요! 이제 국제관 지하주차장이에요. 들어가서 왼쪽 안, 승강기 옆 분전함을 내리면 카메라가 꺼져요.', 1); save(); } }
 // ---------- 2 잠입: 손으로 하는 일(문, 분전함, 셔터 스위치) ----------
 const SIDE = .95 + .40, LOCK = -.34; // 운전석 문손잡이 앞
 function door() { const b = body(); return [b.x + b.hx * LOCK + b.hz * SIDE, b.z + b.hz * LOCK - b.hx * SIDE, Math.atan2(-b.hz, b.hx)]; }
-const AXB = Math.atan2(...garXZ(0, 1).map((v, i) => v - garXZ(0, 0)[i])) /* 안에서 입구 쪽을 보는 방향 */, BOX = [...garXZ(6.05, -13.85), AXB + Math.PI], SW = [...garXZ(8.45, -1.2), AXB];
+const AXB = Math.atan2(...garXZ(0, 1).map((v, i) => v - garXZ(0, 0)[i])) /* 안에서 입구 쪽을 보는 방향 */, BOX = [...garXZ(GAR.A2 + .77, -17.65), AXB - Math.PI / 2] /* 왼쪽 이음길 벽의 분전함 */, SW = [...garXZ(8.45, -1.2), AXB];
 function acts() { const L = []; if (heist.st === 2) L.push(['door', door(), '길게 눌러 문 따기', 1.05]); if ((heist.st === 2 || heist.st === 3) && heist.power) L.push(['box', BOX, '길게 눌러 전기 내리기', 1.1]); if (heist.st === 3 && shutter.k > .3 && shutter.dir >= 0) L.push(['sw', SW, heist.power ? '길게 눌러 셔터 올리기' : '전기가 나가 움직이지 않습니다', 1.2]); return L; }
 const able = () => bike.walk && free() && !bike.air && !veh.job && !['down', 'up', 'hurt'].includes(hero.st) && Math.abs(bike.y - coupe.fy) < 1.2;
 const stop = () => { if (!heist.pulling) return; heist.pulling = false; bike.hold = false; if (hero.act === pose) hero.act = null; };
@@ -83,10 +83,11 @@ function hands(dt) {
   const [a, w] = heist.zone; heist.pos += dt * (.46 + .06 * heist.pin + .05 * lvl()); const on = heist.pos >= a && heist.pos <= a + w; if ((tick -= dt) < 0) { tick = on ? .06 : .17; sound.tick(on ? .95 : .25 + heist.pos * .3); }
   if (heist.pos > a + w + .05) { press = false; stop(); heist.pos = 0; heist.alarm += .34; ch.shake += .8; sound.clink(.4); sound.warn(heist.alarm); near(x, z, 8, '방금 무슨 소리지?'); if (heist.alarm >= 1 && !yell) { heist.alarm = 1; siren = 18; caught('어? 저 소리 뭐야? 거기 누구야!'); } } }
 function release() { const [a, w] = heist.zone; if (heist.pos >= a && heist.pos <= a + w + .05) { heist.pin++; sound.clink(.9); ch.shake += .3; if (heist.pin >= PINS()) return open(); pinNew(); } else heist.pos = Math.min(heist.pos, a * .9); }
-function cutPower() { heist.power = false; dark = DARK(); boxed++; sound.bang(); ch.shake += 1; note('dark', 5); const g = guards[0].st === 'run' ? guards[1] : guards[0]; setTimeout(() => { if (!heist.power && heist.st > 1) g.seek(...garXZ(6.05, -13.4), () => { if (!heist.power) power(true); }, '어, 정전이야? 차단기 좀 보고 올게.', 12); }, 3500); }
+function cutPower() { heist.power = false; dark = DARK(); boxed++; sound.bang(); ch.shake += 1; note('dark', 5); setTimeout(() => { const [x, z] = garXZ(GAR.A2 + 1.1, -17.65); if (!heist.power && heist.st > 1) nearest(x, z).seek(x, z, () => { if (!heist.power) power(true); }, '어, 정전이야? 차단기 좀 보고 올게.', 26); }, 3500); }
+const nearest = (x, z) => { const L = guards.slice(0, 2), F = L.filter(g => g.st !== 'run'); return (F.length ? F : L).sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z))[0]; }; // 안쪽 경비원 둘 가운데 가까운 쪽
 function power(on) { heist.power = on; dark = 0; if (on) { sound.nail(); if (deep()) note('light', 4); } }
 function caught(t, g = guards[0]) { // 경비원이 알아챘다: 달려오면서 신고한다
-  if (yell) return; yell = true; stare = 0; heist.clean = false; sound.sting(); ch.shake += 2; if (hyp(guards[1].x - bike.x, guards[1].z - bike.z) < hyp(g.x - bike.x, g.z - bike.z) - 6) g = guards[1]; for (const q of guards) q.chase(() => driving() ? [C.cx, C.cz, C.fy] : [bike.x, bike.z, bike.y], q === g); report.loc = garXZ(4, 21); talk.say('wit', '경비원', t, g.mouth); if (law.stars && !law.hid) report.onShop?.(); else report.shop(report.loc, '국제관 지하주차장', '경비원'); }
+  if (yell) return; yell = true; stare = 0; heist.clean = false; sound.sting(); ch.shake += 2; for (const q of guards) if (hyp(q.x - bike.x, q.z - bike.z) < hyp(g.x - bike.x, g.z - bike.z) - 6) g = q; for (const q of guards) q.chase(() => driving() ? [C.cx, C.cz, C.fy] : [bike.x, bike.z, bike.y], q === g); report.loc = garXZ(4, 21); talk.say('wit', '경비원', t, g.mouth); if (law.stars && !law.hid) report.onShop?.(); else report.shop(report.loc, '국제관 지하주차장', '경비원'); }
 const cover = () => { for (const p of parkedOf(bike.x, bike.z)) if (p.fy !== undefined && by(p.x, p.z, p.dx, p.dz, p.half)) return true; for (const c of own) if (c.fy !== undefined && by(c.cx, c.cz, c.hx, c.hz, c.half)) return true; const [a, b] = garAB(bike.x, bike.z); return PIL.some(p => hyp(a - p[0], b - p[1]) < 1.05); };
 const by = (x, z, hx, hz, half) => { const a = bike.x - x, b = bike.z - z, f = Math.abs(a * hx + b * hz), s = Math.abs(a * hz - b * hx); return f < half + 1 && s < 1.95; };
 function sneak(dt) { // 가만히 있으면 차나 기둥 뒤로 몸을 낮춘다. 불빛에 걸리면 한 번은 경고, 그다음은 신고. 카메라에 찍히면 경비원이 확인하러 온다
@@ -94,8 +95,8 @@ function sneak(dt) { // 가만히 있으면 차나 기둥 뒤로 몸을 낮춘�
   if (low > .2 && !hero.act) hero.act = crouch; else if (low <= .2 && hero.act === crouch) hero.act = null;
   if (heist.pulling && grace < 0 && copSees()) { grace = 6; heist.clean = false; law.crime(); }
   if (in_ && sp > 3 && (noise -= dt) < 0) { noise = .5; near(bike.x, bike.z, 9, '거기 누가 뛰어다녀요?'); } // 뛰면 소리가 난다
-  if (hero.st !== blow) { blow = hero.st; if (blow === 'blow' && in_ && !hero.tgt) for (const p of garCars) if (p !== coupe && parkedIn(p) && by(p.x, p.z, p.dx, p.dz, p.half)) { bait = { p, t: 11 }; honk = 0; sound.crash(2.5); near(p.x, p.z, 45, '웬 차가 울려?'); break; } } // 다른 차를 걷어차면 경보가 울려 경비원이 그리로 간다
-  if (in_ && cams.sees >= 0 && !yell && eyed <= 0) { spy += dt; if (spy > .85) { spy = 0; eyed = 9; warned++; sound.warn(.9); sound.sting(); if (warned > 2) caught('카메라에 다 찍혔어! 경찰 불렀습니다!'); else { note('cam', 4); const g = guards[0].st === 'run' ? guards[1] : guards[0]; g.seek(bike.x, bike.z, null, `${cams.sees + 1}번 카메라에 누가 있는데? 가 볼게.`); } } } else spy = Math.max(0, spy - dt * .6);
+  if (hero.st !== blow) { blow = hero.st; if (blow === 'blow' && in_ && !hero.tgt) for (const p of garCars) if (p !== coupe && parkedIn(p) && by(p.x, p.z, p.dx, p.dz, p.half)) { bait = { p, t: 11 }; honk = 0; sound.crash(2.5); near(p.x, p.z, 38, '웬 차가 울려?'); break; } } // 다른 차를 걷어차면 경보가 울려 경비원이 그리로 간다
+  if (in_ && cams.sees >= 0 && !yell && eyed <= 0) { spy += dt; if (spy > .85) { spy = 0; eyed = 9; warned++; sound.warn(.9); sound.sting(); if (warned > 2) caught('카메라에 다 찍혔어! 경찰 불렀습니다!'); else { note('cam', 4); nearest(bike.x, bike.z).seek(bike.x, bike.z, null, `${cams.sees + 1}번 카메라에 누가 있는데? 가 볼게.`); } } } else spy = Math.max(0, spy - dt * .6);
   const g = in_ && !yell && guards.find(q => q.sees); if (!g || grace > 0) { stare = Math.max(0, stare - dt * .8); return; } stare += dt; if (heist.pulling || act && (heist.pin > 0 || heist.pos > 0)) { if (stare > .5) caught('이봐! 거기서 손 떼! 경찰 부른다!', g); return; }
   if (stare < (warned ? .9 : 1.3)) return; if (warned) return caught('나가라고 했죠! 거기 서요, 신고합니다!', g); warned = 1; stare = 0; grace = 5; g.halt(4.6); sound.warn(.2); talk.say('wit', '경비원', '저기요, 여기 아무나 들어오면 안 돼요. 나가 주세요.', g.mouth); }
 const parkedIn = p => !own.some(c => c.home === p);
@@ -104,7 +105,7 @@ function open() { // 문이 열렸다: 올라타서 복사한 신호로 시동�
   stop(); heist.st = 3; heist.ign = 0; if (!yell) heist.alarm = 0; heist.near = false; heist.cond = 100; coupe.lock = false; heist.clean = heist.clean && !yell && !law.stars; sound.clink(1.2); sound.door(.7); const c = car(); veh.near = { ref: c || coupe, how: c ? 1 : 2, driver: false, side: 1, name: '차' }; veh.take(); C = car(); if (C) { C.keep = true; C.dead = true; C.seed = 2; C.dent = 0; } save(); }
 function harm() { if (!(C.dent > 0)) return; if (C.dent > 1.8) heist.cond = Math.max(15, heist.cond - (C.dent - 1) * 1.7); C.dent = 0; C.seed = 2 + (1 - heist.cond / 100) * .95; }
 function ignite(dt) {
-  if (!C) return lose(); harm(); if (heist.ign < 1) { if (!driving()) return; heist.ign += dt / (3.6 + .5 * lvl()); if ((tick -= dt) < 0) { tick = .13; sound.tick(.3 + .6 * heist.ign); } if (heist.ign < 1) return; heist.ign = 1; C.dead = false; sound.rev(); ch.shake += 1; near(C.cx, C.cz, 20, '어? 누가 시동을 걸었어?'); shutter.T = 27 - lvl() * 2; shutter.dir = 1; note('shut', 6); }
+  if (!C) return lose(); harm(); if (heist.ign < 1) { if (!driving()) return; heist.ign += dt / (3.6 + .5 * lvl()); if ((tick -= dt) < 0) { tick = .13; sound.tick(.3 + .6 * heist.ign); } if (heist.ign < 1) return; heist.ign = 1; C.dead = false; sound.rev(); ch.shake += 1; near(C.cx, C.cz, 24, '어? 누가 시동을 걸었어?'); shutter.T = 44 - lvl() * 2; shutter.dir = 1; note('shut', 6); }
   if (!yell && !cut.on) { const g = guards.find(q => q.sees); if (g && (!driving() || Math.abs(bike.v) > 1)) { stare += dt; if (stare > .5) caught(driving() ? '어? 저 차 교수님 차 아냐? 거기 서요!' : '거기 뭐 해요? 신고합니다!', g); } else stare = Math.max(0, stare - dt); }
   const [, b] = garAB(C.cx, C.cz); if (!level() && driving() && b > 0 || b > 16 && driving()) { heist.st = 4; heist.sig = 1; heist.left = TRACK(); siren = stare = 0; ping = 9; phone('큰일이에요, 그 차에 위치 추적기가 있대요! 멈추지 말고 달려요. 달리는 동안 내가 신호를 지울게요!', 1); } }
 // ---------- 4 추적기 ----------
@@ -166,7 +167,7 @@ function hud() { // [종류, 제목, 설명]
   if (cut.on || pub.in) return null; const s = heist.st; if (heist.msgT > 0 && !hero.dead) { const M = { fail: s === 2 && ['f', '차를 놓쳤습니다', '차는 주차장으로 돌아갔습니다. 키 신호는 그대로 있어요'], copied: s === 2 && ['c', '키 신호 복사 완료', '2단계 · 국제관 지하주차장에 숨어 들어가세요'], dark: !heist.power && ['c', '정전', '카메라가 꺼졌어요. 경비원이 고치러 옵니다'], light: s === 2 && ['q', '전기가 다시 들어왔습니다', '카메라가 다시 돕니다'], cam: s === 2 && ['f', '카메라에 찍혔습니다', '경비원이 확인하러 옵니다. 숨으세요'], shut: s === 3 && ['f', '셔터가 내려옵니다', heist.power ? '닫히기 전에 들어온 길로 빠져나가세요' : '정전 동안은 멈춰 있어요. 어서 나가세요'], wiped: s === 5 && ['c', '추적기 신호를 지웠습니다', '5단계 · 교수에게 차를 넘기세요'] }[heist.msg]; if (M) return M; }
   if (!s || heist.pulling) return null;
   if (s === 1) return wary > 0 ? ['f', '차 주인이 눈치챘습니다', '10m 넘게 떨어져서 기다리세요'] : hyp(bike.x - mark.x, bike.z - mark.z) < 22 && bike.walk ? null : ['q', '차 주인을 미행하세요', bike.walk ? '자주색 코트. 뛰면 들켜요' : '가까이 가면 내려서 걸어가세요'];
-  if (s === 2) { if (!inside()) return ['q', '지하주차장에 숨어 들어가기', '국제관 지하주차장 맨 안쪽, 빨간 쿠페']; if (yell) return ['f', '경비원이 쫓아옵니다', '차를 따서 달아나거나 멀리 도망치세요']; if (stare > .25) return ['f', '경비원이 쳐다봅니다', '불빛에서 벗어나세요']; if (spy > .2) return ['f', '카메라가 보고 있습니다', '붉은 불빛에서 벗어나세요']; if (sight.low) return ['q', '숨는 중', '지나갈 때까지 가만히 있으세요']; return ['q', '빨간 쿠페의 문을 따세요', heist.power ? '분전함을 내리면 카메라가 꺼지고, 다른 차를 치면 경비원이 그리로 갑니다' : `정전 ${Math.ceil(dark)}초 남음`]; }
+  if (s === 2) { if (!inside()) return ['q', '지하주차장에 숨어 들어가기', '국제관 지하주차장 오른쪽 맨 안쪽, 빨간 쿠페']; if (yell) return ['f', '경비원이 쫓아옵니다', '차를 따서 달아나거나 멀리 도망치세요']; if (stare > .25) return ['f', '경비원이 쳐다봅니다', '불빛에서 벗어나세요']; if (spy > .2) return ['f', '카메라가 보고 있습니다', '붉은 불빛에서 벗어나세요']; if (sight.low) return ['q', '숨는 중', '지나갈 때까지 가만히 있으세요']; return ['q', '빨간 쿠페의 문을 따세요', heist.power ? '분전함을 내리면 카메라가 꺼지고, 다른 차를 치면 경비원이 그리로 갑니다' : `정전 ${Math.ceil(dark)}초 남음`]; }
   if (s === 3) return driving() || veh.job ? shutter.k > 0 || heist.ign < 1 ? null : ['q', '주차장을 빠져나가세요', '들어오는 차로로 나가세요'] : ['f', '차를 두고 왔습니다', '빨간 쿠페로 돌아가세요']; if (s === 4) return null;
   if (s === 5) { if (!driving()) return veh.job ? null : ['f', '차를 두고 왔습니다', '빨간 쿠페로 돌아가세요']; return hyp(heist.drop.x - bike.x, heist.drop.z - bike.z) < 16 && !law.stars ? ['q', '원 안에 차를 세우세요', `차 상태 ${Math.round(heist.cond)}%`] : ['q', '교수에게 차 넘기기', `부딪히면 돈이 깎입니다 · 차 상태 ${Math.round(heist.cond)}%`]; } return null; }
 function build(scene) {
