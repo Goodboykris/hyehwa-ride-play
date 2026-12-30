@@ -1,5 +1,6 @@
 // 정문 → 국제관 길: 거리뷰를 보고 만든 정문 광장, 경학어린이공원 경계, 비천당 앞마당, 국제관 계단. 위치는 여러 지점의 방위각을 교차시켜 잰 것
 import * as T from 'three';
+import { tag } from './daemyeong.js';
 import { hex, rng } from './core.js';
 import { D, H, addLight } from './world.js';
 import { frame, segs, edges, roof } from './campus.js';
@@ -22,7 +23,7 @@ function clipped() {
 // 구릿빛 장식 가로등(둥근 등)
 function globes() { for (const [x, z, a] of fix.glamp || []) { const f = frame(x, z, Math.cos(a), Math.sin(a), H(x, z)), c = '#7d4a38', d = '#93604a'; f.cyl(0, -.1, 0, .2, .24, c, { n: 10 }); f.cyl(0, .12, 0, .13, .75, c, { n: 10, r1: .09 }); f.cyl(0, .85, 0, .14, .09, d, { n: 10 }); f.cyl(0, .9, 0, .065, 4.9, c, { n: 8, r1: .045 }); for (const y of [2.9, 4.4]) f.cyl(0, y, 0, .09, .08, d, { n: 8 }); f.cyl(0, 5.78, 0, .075, .3, d, { n: 8, r1: .01 }); tube(f, [-.3, 5.55, 0], [.75, 5.72, 0], .025, c, 5); tube(f, [0, 5.2, 0], [.5, 5.66, 0], .018, c, 4); f.cyl(.72, 5.5, 0, .12, .2, d, { n: 10, r1: .03 }); f.geo(new T.SphereGeometry(.23, 12, 9), '#ffe7bd', { t: [.72, 5.33, 0], e: 1.5, all: 1 }); addLight(x + Math.cos(a) * 1.4, z + Math.sin(a) * 1.4, 14, [1, .78, .48], 1); } }
 // 가로수 버팀목(삼각) 
-function props() { const f = W0(); const three = (x, z, R, h, r, c) => { const y = H(x, z), o = hs(x, z) * 6; for (let i = 0; i < 3; i++) { const a = o + i * 2.094, X = x + Math.cos(a) * R, Z = z + Math.sin(a) * R; tube(f, [X, H(X, Z) - .1, Z], [x + Math.cos(a) * .1, y + h, z + Math.sin(a) * .1], r, c); } }; for (const [x, z] of fix.prop || []) three(x, z, 1.15, 1.8, .04, '#5d5140');
+function props() { const f = W0(); const three = (x, z, R, h, r, c) => { tag.s = 2.25; /* 버팀목: 차는 나무와 함께 지나간다 */ const y = H(x, z), o = hs(x, z) * 6; for (let i = 0; i < 3; i++) { const a = o + i * 2.094, X = x + Math.cos(a) * R, Z = z + Math.sin(a) * R; tube(f, [X, H(X, Z) - .1, Z], [x + Math.cos(a) * .1, y + h, z + Math.sin(a) * .1], r, c); } tag.s = null; }; for (const [x, z] of fix.prop || []) three(x, z, 1.15, 1.8, .04, '#5d5140');
   for (const [x, z] of [[-150.5, -121], [-162, -117]]) { three(x, z, 5.2, 5.4, .11, '#6d5a43'); const n = 14; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, p = [x + Math.cos(a) * 4.4, z + Math.sin(a) * 4.4], q = [x + Math.cos(b) * 4.4, z + Math.sin(b) * 4.4], y = H(...p), Y = H(...q); tube(f, [p[0], y - .2, p[1]], [p[0], y + 1, p[1]], .05, '#4d4f50'); for (const h of [.35, .65, .95]) tube(f, [p[0], y + h, p[1]], [q[0], Y + h, q[1]], .025, '#5d6062', 4); } } }
 const flower = (f, W, y, D_, c) => { for (let i = 0; i < W * 5; i++) { const x = (hs(i, W + f.o[0]) - .5) * (W - .25), z = (hs(i + 9, f.o[1]) - .5) * (D_ - .15); f.geo(new T.IcosahedronGeometry(.11, 0), i % 3 ? c[i % c.length] : '#2f4d2a', { t: [x, y + hs(i, 3) * .1, z], all: 1 }); } };
 function planter(x, z, nx, nz, c) { const f = at(x, z, nx, nz), W = 1.75; f.box(-W / 2, 0, W, .62, .6, '#a39d8e', { z: -.3, back: 1 }); f.box(-W / 2 - .02, .42, W + .04, .08, .64, '#c79a2e', { z: -.32, back: 1 }); f.box(-W / 2 + .06, .6, W - .12, .03, .48, '#2a211a', { z: -.24 }); flower(f, W, .7, .5, c); }
