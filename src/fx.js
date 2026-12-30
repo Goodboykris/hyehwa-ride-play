@@ -63,7 +63,7 @@ vec3 vp(vec2 u){vec4 q=uIP*vec4(vec3(u,texture2D(tD,u).r)*2.-1.,1.);return q.xyz
 void main(){vec3 e=vp(v);float D=length(e),D0=D,ao=1.;vec3 nn=normalize(cross(dFdx(e),dFdy(e)));vec3 d=(uIV*vec4(e/D,0.)).xyz;D=min(D,95.);
  float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),T_=1.,pv=0.;vec3 S=vec3(0.);float cs=dot(d,uSunD),ph=.35+.9*pow(max(cs*.5+.5,0.),5.),bc=dot(d,uBeamD);
  if(D0<60.&&uAm>.01){vec2 sc=min(vec2(.45/-e.z)/vec2(uIP[0][0],uIP[1][1]),vec2(.16));float s=0.;for(int i=0;i<NA;i++){float a=float(i)*2.39996+j*6.2832;vec3 w=vp(v+sc*sqrt((float(i)+.5)/float(NA))*vec2(cos(a),sin(a)))-e;float d2=dot(w,w);s+=max(dot(w,nn)-.012-.0022*D0,0.)/(d2+.05)*smoothstep(1.8,.5,d2);}ao=mix(1.,1./(1.+1.5*s/float(NA)),uAm*(1.-smoothstep(28.,60.,D0)));}
- for(int i=0;i<ST;i++){float t=(float(i)+j)/float(ST);t=D*t*t;float dt=max(t-pv,.0)+.02;pv=t;vec3 p=uEye+d*t;float h=dot(uGP.xyz,p)+uGP.w;if(h>26.)continue;
+ for(int i=0;i<ST;i++){float t=(float(i)+j)/float(ST);t=D*t*t;float dt=max(t-pv,.0)+.02;pv=t;vec3 p=uEye+d*t;float h=dot(uGP.xyz,p)+uGP.w;if(h>26.||gw(p)>.5)continue;
   vec2 w=p.xz*.10+vec2(uTime*.05,uTime*.03);float n=ns(w+h*.17)*.6+ns(w*2.7-uTime*.06+h*.4)*.4;float de=.0052*exp(-max(h,0.)*.16)*smoothstep(.28,.80,n)*(2.2+.7*uNight)*uAm;
   vec3 L=lmap(p).rgb*(.12+.88*uNight)*exp(-max(h-5.,0.)*.42)*.62;float sh=1.;if(uShA>.01){vec3 s=(uSMm*vec4(p,1.)).xyz;if(max(abs(s.x-.5),abs(s.y-.5))<.49&&s.z<1.)sh=mix(1.,step(s.z-.002,texture2D(uSM,s.xy).r),uShA);}
   L+=uSunC*sh*ph*.55+sky(vec3(d.x,.25,d.z))*.35;vec3 b=p-uBeamP;float bd=length(b)+.01;L+=vec3(1.,.93,.8)*uBeam*smoothstep(.80,.99,dot(b/bd,uBeamD))*2.2/(bd*bd*.12+3.);

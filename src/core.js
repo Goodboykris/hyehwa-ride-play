@@ -1,5 +1,6 @@
 // 공용 유니폼, GLSL, 지오메트리 빌더, 인스턴싱+LOD 필드
 import * as T from 'three';
+import { GAR_LIT } from './garhole.js';
 const Qy = new URLSearchParams(location.search);
 // 손가락 조작 기기. 갤럭시 일부는 '마우스를 올려둘 수 있다(hover)'고 답하므로 hover 는 묻지 않는다. 데스크톱 모드로 연 휴대폰은 pointer 로 잡힌다
 const NV = navigator, TP = NV.maxTouchPoints || 0;
@@ -12,7 +13,7 @@ export const U = {
   uDT: { value: null }, uSM: { value: null }, uBM: { value: null }, uSMm: { value: new T.Matrix4() }, uBMm: { value: new T.Matrix4() }, uSunD: { value: new T.Vector3(-.7, .5, .5) }, uSunC: { value: new T.Vector3() }, uShA: { value: 0 }, uBmA: { value: 0 },
   uTime: { value: 0 }, uNight: { value: 0 }, uWireR: { value: -1 }, uWireI: { value: -1 }, uWireC: { value: new T.Vector3() },
   uLM: { value: null }, uLMo: { value: new T.Vector4() }, uBeamP: { value: new T.Vector3() }, uBeamD: { value: new T.Vector3(0, 0, -1) }, uBeam: { value: 0 },
-  uFog: { value: .00062 }, uIn: { value: 0 }, uRo: { value: new T.Vector3() }, uRr: { value: new T.Vector2(1, 0) }, uRV: { value: null }, // 실내(싸코스): 켜짐, 바닥 원점, 가로축, 구워 둔 빛 부피
+  uFog: { value: .00062 }, uIn: { value: 0 }, uRo: { value: new T.Vector3() }, uRr: { value: new T.Vector2(1, 0) }, uRV: { value: null }, uGar: { value: 0 } /* 국제관 지하주차장 근처 */, // 실내(싸코스): 켜짐, 바닥 원점, 가로축, 구워 둔 빛 부피
 };
 export const GLSL = /* glsl */`
 precision highp float;precision highp sampler3D;
@@ -36,7 +37,7 @@ vec3 amb(vec3 n){float k=smoothstep(0.,1.,uNight);
 vec3 rq(vec3 p){p-=uRo;return vec3(dot(p.xz,uRr),p.y,dot(p.xz,vec2(-uRr.y,uRr.x)));}
 bool rin(vec3 q){return q.x>-2.9&&q.x<9.35&&q.y>-3.4&&q.y<2.6&&q.z>-11.3&&q.z<-.35;}
 vec3 rlit(vec3 q){vec3 v=texture(uRV,(q-vec3(-3.,-3.4,-11.4))/vec3(12.6,6.,11.2)).rgb;v*=v*8.;return v/(1.+.55*max(v.r,max(v.g,v.b)));}
-vec4 lmap(vec3 p){if(uIn>.5){vec3 q=rq(p);if(rin(q))return vec4(rlit(q)*.55/(.12+.88*uNight),0.);}vec4 t=texture2D(uLM,(p.xz-uLMo.xy)*uLMo.zw);t.rgb*=t.rgb*3.1;return t;}
+${GAR_LIT}vec4 lmap(vec3 p){if(uGar>.5&&gw(p)>.99)return vec4(glit(p,vec3(0.))/(.12+.88*uNight),0.);if(uIn>.5){vec3 q=rq(p);if(rin(q))return vec4(rlit(q)*.55/(.12+.88*uNight),0.);}vec4 t=texture2D(uLM,(p.xz-uLMo.xy)*uLMo.zw);t.rgb*=t.rgb*3.1;return t;}
 #ifdef FXS
 float bsh(vec3 p);
 #define BSH(p) bsh(p)
@@ -44,7 +45,7 @@ float bsh(vec3 p);
 #define BSH(p) 1.
 #endif
 vec3 loc(vec3 p,vec3 n,float hh){ // 베이크한 가로등·간판 빛 + 자전거 전조등
-  vec3 c=lmap(p+n*mix(1.6,.28,uIn)).rgb*(.12+.88*uNight)*exp(-max(hh-2.5,0.)*.20)*(.62+.38*abs(n.y));
+  vec3 c=lmap(p+n*mix(1.6,.28,uIn)).rgb*(.12+.88*uNight)*exp(-max(hh-2.5,0.)*.20)*(.62+.38*abs(n.y));if(uGar>.5){float w=gw(p);if(w>0.)c=c*step(w,.99)+glit(p,n)*w;}
   vec3 q=p-uBeamP;float d=length(q);q/=d+.001;
   c+=vec3(1.,.93,.8)*uBeam*smoothstep(.70,.985,dot(q,uBeamD))*max(.25,-dot(q,n))*9./(d*d*.35+3.)*BSH(p);
   return c;}
@@ -74,7 +75,7 @@ float shd(vec3 p,vec3 n){if(uShA<.01)return 1.;vec3 q=(uSMm*vec4(p+n*.07,1.)).xy
  return mix(1.,s/float(NP),uShA*smoothstep(.495,.42,ed));}
 // 자전거 전조등 그림자
 float bsh(vec3 p){if(uBmA<.01)return 1.;vec4 q=uBMm*vec4(p,1.);if(q.w<.6)return 1.;q.xyz/=q.w;if(max(abs(q.x-.5),abs(q.y-.5))>.495||q.z>1.)return 1.;float r=ign(),s=0.,bi=.0009+.0004/q.w;for(int i=0;i<8;i++)s+=step(q.z-bi,texture2D(uBM,q.xy+vog(i,8.,r)*.0035).r);return s*.125;}
-vec3 ambS(vec3 n){if(uIn>.5&&rin(rq(vW)))return vec3(.030,.020,.016)+rlit(rq(vW))*.12;float k=smoothstep(0.,1.,uNight),d=max(dot(n,uSunD),0.);vec3 c=amb(n)-vec3(.55,.24,.11)*(1.-k)*max(dot(n,normalize(vec3(-.82,.25,.57))),0.);c*=.86;return d>0.?c+uSunC*d*mix(.2,1.,shd(vW,n)):c;}
+vec3 ambS(vec3 n){if(uIn>.5&&rin(rq(vW)))return vec3(.030,.020,.016)+rlit(rq(vW))*.12;if(uGar>.5&&gw(vW)>.99){vec2 g=gq(vW);return mix(vec3(.030,.033,.034),amb(n)*.6,smoothstep(-7.,.5,g.y)*smoothstep(-2.5,.5,g.x)*smoothstep(10.1,7.1,g.x));}float k=smoothstep(0.,1.,uNight),d=max(dot(n,uSunD),0.);vec3 c=amb(n)-vec3(.55,.24,.11)*(1.-k)*max(dot(n,normalize(vec3(-.82,.25,.57))),0.);c*=.86;return d>0.?c+uSunC*d*mix(.2,1.,shd(vW,n)):c;}
 #define amb(n) ambS(n)
 float spk(vec2 p,vec3 V,float d){if(d>13.)return 0.;p*=34.;float h=h21(floor(p));return step(.965,h)*smoothstep(.5,.1,length(fract(p)-.5))*pow(max(sin(h*6283.+dot(V,vec3(37.,23.,41.))*3.),0.),7.)*(1.-smoothstep(4.,13.,d));}
 vec4 dtex(vec2 uv,float l){vec4 t=texture(uDT,vec3(uv,l));t.xy=t.xy*2.-1.;return t;}

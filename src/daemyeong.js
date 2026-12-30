@@ -163,7 +163,7 @@ void main(){if(uIn>.5){vec3 q=rq(vW);if(q.x>-2.95&&q.x<9.42&&q.y>-3.45&&q.y<2.75
  if(m==8.){float t=v*1.3+u*.6+dot(V,vec3(1.,.6,1.))*1.5+fbm(vec2(u*2.,v*2.))*1.2;vec3 h=.5+.5*cos(6.283*(t*.35+vec3(0.,.33,.67)));a=mix(vec3(.55,.58,.72),h,.45);}
  if(m<4.){a*=.86+.22*fbm(vec2(u*.8,v*.35));float st=ns(vec2(u*2.1+ns(vec2(u*.7,v*.5))*1.5,v*.30+7.))*.6+ns(vec2(u*11.,v*.6))*.4;a*=1.-.17*smoothstep(.50,.85,st)*nr*step(abs(n.y),.4);}
  if(m==11.){vec3 q=vW;float c1=ns(q.xz*2.1+q.y*1.7),tp=step(.6,abs(n.y));vec2 w2=mix(vec2(q.x+q.z,q.y*1.3),q.xz,tp);float c2=ns(w2*15.),c3=ns(w2*34.+7.);float lf=mix(.62,c2*.55+c3*.6,nr);a*=(.42+1.25*lf)*(.72+.5*c1);a+=vec3(.030,.034,.008)*smoothstep(.62,.85,c3)*nr;a=mix(a,vec3(.72,.76,.84),smoothstep(.40,.62,ns(q.xz*2.3)*.5+c2*.3)*smoothstep(.75,.97,vN.y)*.7);}
- else if(vN.y>.45)a=mix(a,vec3(.72,.76,.84),smoothstep(.42,.6,ns(vW.xz*2.7)*.35+n.y*.45+.02)*(vM.w>2.5?.12:vM.w>.5&&vM.w<1.5?.55:.85));
+ else if(vN.y>.45&&gw(vW)<.99)a=mix(a,vec3(.72,.76,.84),smoothstep(.42,.6,ns(vW.xz*2.7)*.35+n.y*.45+.02)*(vM.w>2.5?.12:vM.w>.5&&vM.w<1.5?.55:.85));
  float hh=max(vW.y-uLMo.y*0.-37.5,0.);vec3 nb=n,gs=vec3(0.);float df=1.;
 #ifdef FX
  if(m!=4.&&m!=7.){float sn=step(.45,vN.y)*smoothstep(.3,.5,min(a.r,min(a.g,a.b))),l=m==1.?1.:m==2.?2.:m==3.||m==6.||m==9.?3.:0.,k=1.-smoothstep(30.,80.,dist);vec2 uv=m==1.?vec2(u*1.15,v*1.625):m==2.?vec2(u/2.3,v/1.24):vec2(u,v)*(l==3.?1.:.5);if(sn>.5){l=5.;uv=vW.xz*.5;}

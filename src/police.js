@@ -3,6 +3,7 @@ import { bike as real } from './bike.js';
 import { H, roads, nodes, at, blocked } from './world.js';
 import { support, sweep, escape, phys } from './phys.js';
 import { list as traffic, guests, own } from './traffic.js';
+import { floorAt } from './floor.js'; import { garAt } from './garhole.js';
 import { extra, hash } from './people.js';
 import { hero, heroHurt, events, kit } from './fight.js';
 import { cash } from './cash.js';
@@ -61,7 +62,7 @@ function down(f, x, z) { let i = Math.floor(x) - f.cx + FR, j = Math.floor(z) - 
   for (let s = 0; s < 3 && c > 0; s++) { let bi = i, bj = j, bc = c; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const q = g(i + a, j + b) + (a && b ? .4 : 0); if (q < bc && !(a && b && (g(i + a, j) > 1e8 || g(i, j + b) > 1e8))) { bc = q; bi = i + a; bj = j + b; } } if (bi === i && bj === j) break; i = bi; j = bj; c = g(i, j); } return [f.cx - FR + i + .5, f.cz - FR + j + .5]; }
 function clear(x, z, X, Z) { const d = hyp(X - x, Z - z), n = Math.ceil(d / .5); for (let i = 1; i < n; i++) { const a = x + (X - x) * i / n, b = z + (Z - z) * i / n; if (wall(a, b) || d > 2 && (wall(a + .35, b) || wall(a - .35, b) || wall(a, b + .35) || wall(a, b - .35))) return false; } return true; }
 function head(p, name, X, Z, dt) { // 다음에 향할 방향
-  const n = p.nav, d = hyp(X - p.x, Z - p.z); if ((n.lt -= dt) < 0) { n.lt = .25 + R() * .1; n.see = d < 30 && clear(p.x, p.z, X, Z) && (d < 1.6 || sweep(p.x, p.y + 1, p.z, X, H(X, Z) + 1, Z, .15) > .97); }
+  const n = p.nav, d = hyp(X - p.x, Z - p.z); if ((n.lt -= dt) < 0) { n.lt = .25 + R() * .1; n.see = d < 30 && clear(p.x, p.z, X, Z) && (d < 1.6 || sweep(p.x, p.y + 1, p.z, X, floorAt(X, Z, name === 'me' ? real.y : 1e9) + 1, Z, .15) > .97); }
   let t = n.see ? [X, Z] : null; if (!t && d < FR - 2) t = down(field(name, X, Z), p.x, p.z);
   if (!t) { if ((n.rt -= dt) < 0 || !n.way) { n.rt = 2.5; n.way = route(WALK, p.x, p.z, X, Z); n.i = 0; } const w = n.way; while (n.i < w.length - 1 && hyp(w[n.i][0] - p.x, w[n.i][1] - p.z) < 1.6) n.i++; let i = n.i; for (let k = Math.min(w.length - 1, n.i + 3); k > n.i; k--) if (hyp(w[k][0] - p.x, w[k][1] - p.z) < 25 && clear(p.x, p.z, w[k][0], w[k][1])) { i = k; break; } n.i = i; t = w[i]; } else n.rt = 0;
   if (name === 'me' && d > 26 && (n.late = (n.late || 0) + dt) > 35) { n.late = 0; const w = route(WALK, p.x, p.z, X, Z), g = w.reverse().find(q => hyp(q[0] - X, q[1] - Z) > 18 && !blocked(q[0], q[1])); if (g && hyp(g[0] - X, g[1] - Z) < d) { p.x = g[0]; p.z = g[1]; p.y = H(p.x, p.z); } } else if (d < 26) n.late = 0; // 너무 오래 헤매면 가까운 길목에서 나타난다
@@ -108,7 +109,7 @@ function stepCop(p, dt) {
   if (law.stars && law.inZone && !law.hid && f.st === 'chase') sp *= 1.07; f.v += (sp - f.v) * Math.min(1, dt * 8); let vx = mx * f.v + f.vx, vz = mz * f.v + f.vz; f.vx *= Math.exp(-dt * 6); f.vz *= Math.exp(-dt * 6);
   if (!low) { for (const q of fighters) if (q !== p && q.f && !LOWST[q.f.st]) { const a = p.x - q.x, b = p.z - q.z, l = hyp(a, b) || .01; if (l < .9) { vx += a / l * (.9 - l) * 6; vz += b / l * (.9 - l) * 6; } } if (d < .62) { vx -= ux * (.62 - d) * 8; vz -= uz * (.62 - d) * 8; } }
   let nx = p.x + vx * dt, nz = p.z + vz * dt; if (blocked(nx, nz) && !blocked(p.x, p.z)) { if (!blocked(nx, p.z)) nz = p.z; else if (!blocked(p.x, nz)) nx = p.x; else { nx = p.x; nz = p.z; } }
-  const e = low ? null : escape(p.x, p.z), ox = p.x, oz = p.z; [nx, nz] = walls(p, nx, nz, dt); const g0 = support(nx, nz, p.y, .5); if (g0 - p.y > .52 && !e) { nx = ox; nz = oz; } p.x = nx; p.z = nz; const g = Math.max(support(nx, nz, p.y, .5), H(nx, nz) - .05 > p.y + 1.5 ? H(nx, nz) : -1e9); p.y += (g - p.y) * Math.min(1, dt * 13);
+  const e = low ? null : escape(p.x, p.z), ox = p.x, oz = p.z; [nx, nz] = walls(p, nx, nz, dt); const g0 = support(nx, nz, p.y, .5); if (g0 - p.y > .52 && !e) { nx = ox; nz = oz; } p.x = nx; p.z = nz; const g = Math.max(support(nx, nz, p.y, .5), garAt(nx, nz, p.y) === null && H(nx, nz) - .05 > p.y + 1.5 ? H(nx, nz) : -1e9); p.y += (g - p.y) * Math.min(1, dt * 13);
   if (face === null && f.v > .4 && (mx || mz)) face = Math.atan2(mx, mz); if (face !== null) p.yaw += wrap(face - p.yaw) * Math.min(1, dt * 11); const w = Math.min(f.v, hyp(nx - ox, nz - oz) / Math.max(dt, 1e-4) + .6); p.v = w; p.ph += w * dt * (w > 2.4 ? 2.75 : 4.6) / p.h * (mx * ux + mz * uz < -.3 && d < 3 ? -1 : 1); f.am = w > .15 ? .3 + cl(w / 1.5) * .55 + cl((w - 1.9) / 1.6) * .75 : 0;
   if (P[15] > 0 && !low) P[14] = drop() * P[15]; settle(f.q, dt, f.st === 'blow' ? 46 : 24); f.wr += (wr - f.wr) * Math.min(1, dt * 40); p.K[0] = f.wr;
   const held = u.mode !== 'board' && f.st !== 'watch' && !low && f.st !== 'leave' && (d < 14 || f.st === 'blow'); p.F[0] = p.F[0] & ~(CF.hip | CF.held) | (p.bare ? 0 : held ? CF.held : CF.hip); }

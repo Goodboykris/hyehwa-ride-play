@@ -3,7 +3,8 @@
 import * as T from 'three';
 import { G, reg, clamp, lerp } from './core.js';
 import { bike, keys } from './bike.js';
-import { H, B } from './world.js';
+import { B } from './world.js';
+import { floorAt } from './floor.js';
 import { phys, gather, deepest, exz, escape, sweep } from './phys.js';
 import { list, guests, own, parkedOf, loosen, takePark, recycle, vmat } from './traffic.js';
 import { hash, ppl } from './people.js';
@@ -13,11 +14,13 @@ import { drunk } from './drunk.js';
 import { talk } from './talk.js';
 import { sound } from './sound.js';
 import { RIDE, buildMoto } from './moto.js';
+let lvl = 1e9 /* 지금 다루는 차의 높이: 광장 위인지 지하주차장인지 가른다 */; const H = (x, z) => floorAt(x, z, lvl);
 const { P, ss, wrap, LOWST, drop, lying } = kit, hyp = Math.hypot, PI = Math.PI, R = Math.random, sg = Math.sign;
 // 차종(traffic.js 의 kinds 순서): 최고 속도 m/s, 가속, 반폭, 문 앞뒤, 문 옆모습(아래 철판 / 유리), 1인칭 눈자리 [앞, 높이]
 const SEDAN = { top: 22, acc: 5.6, hw: .92, z: [.52, -.60], p: [[.935, .24], [.935, .62], [.85, .905]], g: [[.815, .905], [.815, 1.1], [.63, 1.36]], eye: [.92, 1.32] };
 const SP = { 0: SEDAN, 1: { top: 22, acc: 5.4, hw: .95, z: [.66, -.52], p: [[.965, .30], [.965, .75], [.89, 1.085]], g: [[.875, 1.085], [.875, 1.3], [.70, 1.63]], eye: [.98, 1.58] }, 2: SEDAN, 3: { top: 18, acc: 4.2, hw: .84, z: [1.80, .86], p: [[.855, .37], [.855, 1], [.83, 1.15]], g: [[.83, 1.15], [.83, 1.5], [.74, 1.90]], eye: [2.42, 1.72] } };
-const TWO = { hw: .33, z: [.1, -.7], wb: 1.45, p: SEDAN.p, g: SEDAN.g }; Object.assign(SP, { s: { ...TWO, top: 17, acc: 5, eye: [-.28, 1.52] }, d: { ...TWO, top: 18.5, acc: 5.2, eye: [-.2, 1.5] }, n: { ...TWO, top: 24, acc: 7.5, eye: [-.05, 1.42] } }); SP[5] = SP.d; const spec = c => SP[c.tk || c.k]; // 두 바퀴: 스쿠터·배달·네이키드
+const TWO = { hw: .33, z: [.1, -.7], wb: 1.45, p: SEDAN.p, g: SEDAN.g }; SP[7] = { top: 27, acc: 7.6, hw: .95, z: [.70, -.62], p: [[.955, .20], [.965, .52], [.885, .80]], g: [[.845, .80], [.835, .93], [.60, 1.165]], eye: [.78, 1.16] }; // 쿠페
+Object.assign(SP, { s: { ...TWO, top: 17, acc: 5, eye: [-.28, 1.52] }, d: { ...TWO, top: 18.5, acc: 5.2, eye: [-.2, 1.5] }, n: { ...TWO, top: 24, acc: 7.5, eye: [-.05, 1.42] } }); SP[5] = SP.d; const spec = c => SP[c.tk || c.k]; // 두 바퀴: 스쿠터·배달·네이키드
 export const veh = { near: null, job: null, pry: null /* 경찰이 문을 여는 중 */, hide: false, take, out, reset, step, build, eye: () => spec(bike.car).eye };
 let seat = null /* main.js 의 mode */, scan = 0, engine = 0, skid = 0, bang = 0;
 // ---------- 좌표 ----------
@@ -29,7 +32,7 @@ const sync = c => { c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw); const q = c.
 const inert = c => c.half * c.half * .42, fixed = c => c.cop || c.k === 4 || c.k === 6;
 function kick(c, ax, az, nx, nz, j) { c.vx += j * nx; c.vz += j * nz; const m = c.tk ? 1.5 : 4; c.w = clamp(c.w + j * (az * nx - ax * nz) / inert(c), -m, m); }
 const lever = (c, ax, az, nx, nz) => (az * nx - ax * nz) ** 2 / inert(c);
-function rivals(c, reach) { const L = [], add = (ref, cx, cz, hx, hz, half, v, park) => { if (hyp(cx - c.cx, cz - c.cz) < reach + half) L.push({ ref, cx, cz, hx, hz, half, v, park, hw: ref.cop ? .93 : hwOf(ref) }); };
+function rivals(c, reach) { const L = [], add = (ref, cx, cz, hx, hz, half, v, park) => { if (hyp(cx - c.cx, cz - c.cz) < reach + half && Math.abs((ref.fy ?? H(cx, cz)) - H(c.cx, c.cz)) < 1.6) L.push({ ref, cx, cz, hx, hz, half, v, park, hw: ref.cop ? .93 : hwOf(ref) }); };
   for (const V of [list, guests]) for (const q of V) if (q.hx !== undefined) add(q, q.x - q.hx * q.half * .67, q.z - q.hz * q.half * .67, q.hx, q.hz, q.half, q.v, false); for (const q of own) if (q !== c) add(q, q.cx, q.cz, q.hx, q.hz, q.half, 0, false); for (const p of parkedOf(c.cx, c.cz)) add(p, p.x, p.z, p.dx, p.dz, p.half, 0, true); return L; }
 function move(c, dt) { // → 가장 센 충격(m/s)
   const sp = hyp(c.vx, c.vz) + Math.abs(c.w) * c.half, L = sp * dt, n = Math.max(1, Math.ceil(L / .15)), r = hwOf(c), e = Math.max(0, c.half - r), D = [e, 0, -e], y = H(c.cx, c.cz); let hit = 0; c.rammed = 0;
@@ -50,11 +53,12 @@ function move(c, dt) { // → 가장 센 충격(m/s)
       if (q.cop && c === bike.car && vn < -.4) shove(q); // 순찰차에 받히면 속도를 잃고 휘청인다
       if (vn < 0) { hit = Math.max(hit, -vn); if (ox * nx + oz * nz > FALL.by) c.rammed = Math.max(c.rammed, -vn); const j = -vn * 1.2 / (1 + lever(c, ax, az, nx, nz) + (both ? 1 + lever(q, qx, qz, nx, nz) : 0)); kick(c, ax, az, nx, nz, j); if (both) kick(q, qx, qz, nx, nz, -j); } if (both) sync(q); } }
 }
-function shove(q) { const c = bike.car; if (!c || c.ram > 0) return; const s = (c.cx - q.x) * c.hz - (c.cz - q.z) * c.hx > 0 ? 1 : -1; c.ram = 1.6; c.vx = c.vx * .6 + c.hz * s * 1.5; c.vz = c.vz * .6 - c.hx * s * 1.5; c.w += s * (c.tk ? .4 : 1); ch.shake = .7; sound.crash(4); navigator.vibrate?.(40); }
+function shove(q) { const c = bike.car; if (!c || c.ram > 0) return; const s = (c.cx - q.x) * c.hz - (c.cz - q.z) * c.hx > 0 ? 1 : -1; c.ram = 1.6; c.dent = (c.dent || 0) + 3.5; c.vx = c.vx * .6 + c.hz * s * 1.5; c.vz = c.vz * .6 - c.hx * s * 1.5; c.w += s * (c.tk ? .4 : 1); ch.shake = .7; sound.crash(4); navigator.vibrate?.(40); }
 // 두 바퀴에서 떨어지는 세기(m/s): 저쪽이 by 넘는 빠르기로 달려와 car 넘게 받혔을 때, 그 밖에는(벽·나무·세워 둔 차를 내가 박음) any 를 넘을 때만
 const FALL = { by: 4, car: 9, any: 15 };
 // ---------- 몰기 ----------
 function drive(c, dt) {
+  lvl = c.fy ?? bike.y;
   const k = keys, s = spec(c); let th = 0, st = 0; if (k.joy) { const l = Math.min(1, hyp(k.jx, k.jy)); th = k.jy < -.45 ? -1 : k.jy > -.2 ? l : 0; st = -sg(k.jx) * Math.abs(k.jx) ** (c.tk ? 1.1 : 1.4); } else { th = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); st = (k.KeyA || k.ArrowLeft ? 1 : 0) - (k.KeyD || k.ArrowRight ? 1 : 0); }
   let hb = !!k.Space; if (c.want) { th = 0; hb = true; } st = clamp(st + drunk.yaw * .9, -1, 1); let f = c.vx * c.hx + c.vz * c.hz, l = c.vx * c.hz - c.vz * c.hx; const f0 = f, slow = (v, d) => sg(v) * Math.max(0, Math.abs(v) - d * dt);
   if (hb) f = slow(f, c.want ? 12 : 8.5); else if (th > 0) f = f < -.3 ? slow(f, 12) : f + s.acc * (c.ram > 0 ? .45 : 1) * th * (1 - Math.min(1, Math.max(0, f) / (s.top * (.45 + .55 * th))) ** 2) * dt; else if (th < 0) f = f > .5 ? slow(f, 12) : Math.max(-6.5, f - 4.5 * dt); else f = slow(f, .8 + Math.abs(f) * .13);
@@ -63,8 +67,8 @@ function drive(c, dt) {
   const lim = (c.tk ? hb ? 11 : 8 : hb ? 14 : 9) / Math.max(3, Math.abs(f)), sm = c.tk ? Math.min(.46, Math.atan(lim * (s.wb || 2.7) / Math.max(.5, Math.abs(f)))) : lerp(.56, .16, clamp(Math.abs(f) / 20, 0, 1)), s0 = c.str || 0, sT = st * sm;
   c.str = s0 + (sT - s0) * Math.min(1, dt * (c.tk ? Math.abs(sT) > Math.abs(s0) && sT * s0 >= 0 ? 6 : 8 : 7)); const wt = clamp(f / (s.wb || 2.7) * Math.tan(c.str) * (hb ? 1.5 : 1), -lim, lim); c.w += (wt - c.w) * Math.min(1, dt * (bang > 0 ? 3 : hb ? 4 : c.tk ? 9 : 11));
   c.vx = c.hx * f + c.hz * l; c.vz = c.hz * f - c.hx * l; const acc = (f - f0) / Math.max(dt, 1e-4); c.br += ((hb || th < 0 && f0 > .5 ? 1 : 0) - c.br) * Math.min(1, dt * 10); c.st = 0; c.rl = (c.rl || 0) + (clamp(f * c.w * .0055, -.05, .05) - (c.rl || 0)) * Math.min(1, dt * 6); c.pt = (c.pt || 0) + (clamp(acc * .0035, -.03, .025) - (c.pt || 0)) * Math.min(1, dt * 6);
-  c.ram = (c.ram || 0) - dt; const V0 = [c.vx, c.vz], imp = move(c, dt); if (c.tk && (c.rammed > FALL.car || imp > FALL.any)) { sound.crash(imp); alarm(9); return spill(c, V0, imp); } if (imp > 1.5 && bang <= 0) { bang = .35; ch.shake = Math.min(1.2, imp / 7); if (imp > 3.5) { sound.crash(imp); alarm(9); } else phys.hit = Math.max(phys.hit, imp); if (imp > 6) navigator.vibrate?.(40); } bang -= dt;
-  bike.x = c.cx; bike.z = c.cz; const y = H(c.cx, c.cz), q = c.half * .8, sl = clamp((H(c.cx + c.hx * q, c.cz + c.hz * q) - H(c.cx - c.hx * q, c.cz - c.hz * q)) / (2 * q), c.tk ? -.7 : -.42, c.tk ? .7 : .42); bike.y += (y - bike.y) * Math.min(1, dt * 14); if (Math.abs(bike.y - y) > 1.5) bike.y = y; bike.slope += (sl - bike.slope) * Math.min(1, dt * 6); bike.yaw = bike.face = c.yaw; bike.v = c.v; bike.wx = c.vx; bike.wz = c.vz; bike.dist += Math.abs(c.v) * dt; bike.steer = bike.vy = 0; bike.lean = c.tk ? bike.lean + (clamp(-Math.atan(f * c.w / 9.8) * .36, -.26, .26) - bike.lean) * Math.min(1, dt * 5) : 0; bike.pit = bike.slope + (c.tk ? c.pt * 1.6 : 0); bike.air = false;
+  c.ram = (c.ram || 0) - dt; const V0 = [c.vx, c.vz], imp = move(c, dt); if (c.tk && (c.rammed > FALL.car || imp > FALL.any)) { sound.crash(imp); alarm(9); return spill(c, V0, imp); } if (imp > 1.5 && bang <= 0) { bang = .35; c.dent = (c.dent || 0) + imp; ch.shake = Math.min(1.2, imp / 7); if (imp > 3.5) { sound.crash(imp); alarm(9); } else phys.hit = Math.max(phys.hit, imp); if (imp > 6) navigator.vibrate?.(40); } bang -= dt;
+  bike.x = c.cx; bike.z = c.cz; const y = c.fy = H(c.cx, c.cz), q = c.half * .8, sl = clamp((H(c.cx + c.hx * q, c.cz + c.hz * q) - H(c.cx - c.hx * q, c.cz - c.hz * q)) / (2 * q), c.tk ? -.7 : -.42, c.tk ? .7 : .42); bike.y += (y - bike.y) * Math.min(1, dt * 14); if (Math.abs(bike.y - y) > 1.5) bike.y = y; bike.slope += (sl - bike.slope) * Math.min(1, dt * 6); bike.yaw = bike.face = c.yaw; bike.v = c.v; bike.wx = c.vx; bike.wz = c.vz; bike.dist += Math.abs(c.v) * dt; bike.steer = bike.vy = 0; bike.lean = c.tk ? bike.lean + (clamp(-Math.atan(f * c.w / 9.8) * .36, -.26, .26) - bike.lean) * Math.min(1, dt * 5) : 0; bike.pit = bike.slope + (c.tk ? c.pt * 1.6 : 0); bike.air = false;
   mow(c); const av = Math.abs(c.v), gear = av < 6 ? av / 6 : av < 12 ? .45 + (av - 6) / 6 * .55 : .55 + (av - 12) / 12 * .45; engine += (.12 + gear * .8 + (th > 0 ? .06 : 0) - engine) * Math.min(1, dt * 6); skid = Math.max(0, Math.abs(l) - 1.4) * .14 + (hb && av > 3 ? .16 : 0); sound.car(engine, Math.abs(th), skid, c.tk ? c.tk === 'n' ? 1.5 : 1.9 : 1);
   if (c.want && Math.abs(c.v) < .8) out(true, true); }
 // 차에 닿은 사람: 빠르면 튕겨 나가고 느리면 밀려난다. 아이와 노인은 어떤 속도에서도 옆으로 비켜난다
@@ -74,13 +78,13 @@ function mow(c) { const v = Math.abs(c.v), hw = hwOf(c), i = Math.floor(c.cx / 8
 // ---------- 차 찾기 ----------
 const spotOf = (c, side) => { const s = spec(c); return at(c, (s.z[0] + s.z[1]) / 2 - .12, side * (s.hw + (c.tk ? .36 : .58))); };
 function open(c, side) { const [x, z] = spotOf(c, side), y = H(x, z); if (escape(x, z) || Math.abs(y - H(c.cx, c.cz)) > .8) return false; gather(x, z, .6, y + .44, y + 1.6, null, null); return deepest(x, z, .2) < .03; }
-function find() { let b = null, bd = 1.3; const try_ = (ref, cx, cz, hx, hz, half, how, driver) => { if (!spec(ref) || Math.abs(cx - bike.x) + Math.abs(cz - bike.z) > 7) return; const v = { k: ref.k, tk: ref.tk, cx, cz, hx, hz }, [f, s] = loc(v, bike.x, bike.z), d = hyp(Math.max(0, Math.abs(f) - half), Math.max(0, Math.abs(s) - spec(ref).hw)); if (d < bd && Math.abs(H(cx, cz) - bike.y) < 1.2) { const o = (ref.tk || ref.k === 5) && s < 0 ? [-1, 1].find(q => open(v, q)) : [1, -1].find(q => open(v, q)); if (!o) return; bd = d; b = { ref, how, driver, side: o, name: ref.k === 5 ? RIDE[ref.tk || 'd'].name : '차' }; } };
+function find() { let b = null, bd = 1.3; const try_ = (ref, cx, cz, hx, hz, half, how, driver) => { if (!spec(ref) || ref.lock || ref.home?.lock || Math.abs(cx - bike.x) + Math.abs(cz - bike.z) > 7) return; const v = { k: ref.k, tk: ref.tk, cx, cz, hx, hz }, [f, s] = loc(v, bike.x, bike.z), d = hyp(Math.max(0, Math.abs(f) - half), Math.max(0, Math.abs(s) - spec(ref).hw)); if (d < bd && Math.abs(H(cx, cz) - bike.y) < 1.2) { const o = (ref.tk || ref.k === 5) && s < 0 ? [-1, 1].find(q => open(v, q)) : [1, -1].find(q => open(v, q)); if (!o) return; bd = d; b = { ref, how, driver, side: o, name: ref.k === 5 ? RIDE[ref.tk || 'd'].name : '차' }; } };
   for (const q of list) if (q.hx !== undefined && q.v < 4.5) try_(q, q.x - q.hx * q.half * .67, q.z - q.hz * q.half * .67, q.hx, q.hz, q.half, 0, true); for (const q of own) if (Math.abs(q.v) < 4.5) try_(q, q.cx, q.cz, q.hx, q.hz, q.half, 1, q.driver); for (const p of parkedOf(bike.x, bike.z)) { try_(p, p.x, p.z, p.dx, p.dz, p.half, 2, false); } return b; }
 // ---------- 뺏어 타는 동작 ----------
 // 오토바이에서 튕겨 나간다
 function spill(c, V, imp) { out(true); c.vx *= .4; c.vz *= .4; const l = hyp(V[0], V[1]) || 1, k = Math.min(9, l * .55) / l; bike.hold = true; hero.st = ''; hero.act = pose; hero.side = R() < .5 ? 1 : -1; bike.face = Math.atan2(-V[0], -V[1]); veh.pry = null; veh.job = { c, side: 1, cop: { on: false }, ph: 'fly', t: 0, a: 0, x: c.cx, z: c.cz, vx: V[0] * k, vz: V[1] * k, vy: 2.4 + imp * .1, h: .5, D: [0, 0], tilt: -.2, c0: 0, dmg: Math.min(45, 6 + (imp - 7) * 3.2), way: [] }; ch.shake = 1; navigator.vibrate?.(60); }
 const SAY = ['어, 어! 뭐예요!', '아니, 내 차!', '으악! 이거 놔요!', '저기요! 잠깐만요!'], DUR = { open: .34, grab: .34, swing: .56, after: .34, in: .52, out: .42 };
-function take() { const n = veh.near; if (!n || veh.job || !bike.walk) return; const c = n.how === 0 ? loosen(n.ref) : n.how === 2 ? takePark(n.ref) : n.ref; veh.near = null; c.want = false; bike.hold = true; bike.run = false; c.str = 0;
+function take() { const n = veh.near; if (!n || veh.job || !bike.walk) return; lvl = bike.y; const c = n.how === 0 ? loosen(n.ref) : n.how === 2 ? takePark(n.ref) : n.ref; veh.near = null; c.want = false; bike.hold = true; bike.run = false; c.str = 0;
   const j = veh.job = { c, side: n.side, drv: c.driver, ph: 'walk', t: 0, x: bike.x, z: bike.z, way: [], who: null, a: 0 }, s = spec(c), [f, l] = loc(c, bike.x, bike.z); if (l * n.side < s.hw) { const e = f >= 0 ? 1 : -1, F = e * (c.half + .5); if (l * n.side < -s.hw * .6) j.way.push([F, -n.side * (s.hw + .4)]); j.way.push([F, n.side * (s.hw + .5)]); } // 반대편이면 차를 돌아간다
   hang(c, n.side); hero.act = pose; }
 function someone() { let b = null, bs = -1; for (let i = 0; i < 50; i++) { const p = ppl[i]; if (p.f || p.h <= .84 || p.F[2] === .99) continue; const s = p.on ? hyp(p.x - bike.x, p.z - bike.z) : 1e3 + R(); if (s > bs) { bs = s; b = p; } } return b; }
@@ -96,7 +100,7 @@ function pose() { const j = veh.job; if (!j) return; const u = clamp(j.t / (DUR[
   if (j.ph === 'in' || j.ph === 'out') { const k = ss(j.ph === 'in' ? u * 1.5 : 1.5 - u * 1.5); arms(-.9 * k, -.8 * k - .2); L(6, .55 * k); L(7, 0); legs(1.25 * k, .7 * k, 1.35 * k, 1.1 * k); hero.sink = .06 * k; } }
 // ---------- 경찰이 끌어내기: 문으로 걸어와 → 문을 열고(이때 출발하면 뿌리친다) → 끌어내 돌려 → 바닥에 내던진다 ----------
 const PRY = .8, held = p => p.on && p.f && p.f.st === 'haul';
-function drag(p) { const c = bike.car; if (!c || veh.pry || veh.job || c.want) return !!veh.pry; const [f, l] = loc(c, p.x, p.z), a = l >= 0 ? 1 : -1, side = [a, -a].find(q => open(c, q)); if (!side) return false; const way = [], hw = spec(c).hw, e = f >= 0 ? 1 : -1; if (l * side < hw) { if (l * side < -hw * .6) way.push([e * (c.half + .5), -side * (hw + .4)]); way.push([e * (c.half + .5), side * (hw + .5)]); }
+function drag(p) { lvl = bike.y; const c = bike.car; if (!c || veh.pry || veh.job || c.want) return !!veh.pry; const [f, l] = loc(c, p.x, p.z), a = l >= 0 ? 1 : -1, side = [a, -a].find(q => open(c, q)); if (!side) return false; const way = [], hw = spec(c).hw, e = f >= 0 ? 1 : -1; if (l * side < hw) { if (l * side < -hw * .6) way.push([e * (c.half + .5), -side * (hw + .4)]); way.push([e * (c.half + .5), side * (hw + .5)]); }
   veh.pry = { p, c, side, way, ph: 'go', t: 0, a: 0 }; p.f.st = 'haul'; p.f.lease = .3; p.f.act = 'go'; return true; }
 function pry(dt) { const j = veh.pry, { p, c, side } = j, f = p.f; if (bike.car !== c || !held(p) || Math.abs(c.v) > 2.5 || hero.dead || j.t > 6) { if (held(p)) f.lease = 0; veh.pry = null; return; } // 출발했거나 경찰이 맞았다
   f.lease = .3; j.t += dt; const spot = spotOf(c, side), t = j.way.length ? at(c, ...j.way[0]) : spot, dx = t[0] - p.x, dz = t[1] - p.z, l = hyp(dx, dz);
@@ -127,7 +131,7 @@ function script(j, dt) {
 function done(j) { hang.a = j.a; veh.job = null; veh.hide = false; bike.hold = false; hero.act = null; hero.sink = 0; }
 function sit(c, side) { const p = bike.y; bike.car = c; c.sd = side || 1; c.driver = false; c.ride = c.tk ? RIDE[c.tk] : null; c.ride2 = 1; bike.lean = 0; c.want = false; c.vx = c.vz = c.w = 0; c.jack = 1; seat(false); bike.yaw = bike.face = ch.by = c.yaw; bike.y = p; bike.x = c.cx; bike.z = c.cz; keys.Space = 0; engine = .3; ch.idle = 99; ch.D = Math.max(ch.D, c.half + (c.tk ? 1.6 : 2.2)); if (!c.tk) return; sound.door(.3); }
 function out(now, calm) { // now: 곧바로(경찰에게 끌려 나올 때). 아니면 멈춘 뒤 내린다
-  const c = bike.car; if (!c) return; if (!now && Math.abs(c.v) > 2) { c.want = true; return; } if (!now) calm = true; const s = spec(c), sd = c.tk && c.sd || 1, side = open(c, sd) ? sd : open(c, -sd) ? -sd : 0; seat(true); bike.car = null; c.want = false; c.br = 0; c.rl = c.pt = 0; sound.car(0, 0, 0); keys.Space = 0; if (calm) c.vx = c.vz = c.w = 0;
+  const c = bike.car; if (!c) return; lvl = c.fy ?? bike.y; if (!now && Math.abs(c.v) > 2) { c.want = true; return; } if (!now) calm = true; const s = spec(c), sd = c.tk && c.sd || 1, side = open(c, sd) ? sd : open(c, -sd) ? -sd : 0; seat(true); bike.car = null; c.want = false; c.br = 0; c.rl = c.pt = 0; sound.car(0, 0, 0); keys.Space = 0; if (calm) c.vx = c.vz = c.w = 0;
   const [x, z] = side ? spotOf(c, side) : at(c, -c.half - .6, 0); bike.x = x; bike.z = z; bike.y = H(x, z); bike.face = c.yaw; bike.air = false; bike.vy = 0; bike.wx = bike.wz = 0; if (calm && side) { bike.hold = true; hang(c, side); hero.act = pose; veh.job = { c, side, ph: 'out', t: 0, x, z, a: 0, way: [] }; if (!c.tk) sound.door(.5); } }
 function reset() { veh.pry = null; if (veh.job) { if (veh.job.who?.f?.held) fling(veh.job.who, 0, 0, 0); done(veh.job); } if (bike.car) { bike.car.vx = bike.car.vz = bike.car.w = 0; bike.car = null; sound.car(0, 0, 0); } }
 // ---------- 문: 차체와 같은 재질의 판을 경첩에 달고, 열린 자리는 어두운 안쪽으로 덮는다 ----------
@@ -141,12 +145,13 @@ function shape(k, side) { return shapes[k + '' + side] ||= (() => { const s = SP
 function build(scene, mode) { seat = mode; buildMoto(scene); events.drag = drag; events.shove = shove; const buf = () => new T.InstancedInterleavedBuffer(new Float32Array(8), 8).setUsage(T.DynamicDrawUsage); D8 = buf(); HM = buf(); const mk = (g, taxi) => { const m = vmat(); if (taxi) for (const q of [m, m.userData.wire]) q.defines.TAXIC = 1; const o = reg(new T.Mesh(g, m)); o.frustumCulled = false; o.userData.mv = 1; o.visible = false; scene.add(o); return o; }; const s = shape(0, 1); paintN = mk(s.d); paintT = mk(s.d, true); hole = mk(s.h); DM = [paintN, paintT]; }
 function hang(c, side) { if (c.tk) { hang.c = null; hang.a = 0; hang.s = null; return; } hang.c = c; hang.side = side; hang.a = 0; const s = shape(c.k === 2 ? 0 : c.k, side); hang.s = s; for (const m of DM) m.geometry = s.d; hole.geometry = s.h; }
 function door(dt) { const j = veh.job || veh.pry?.a && veh.pry; if (j) hang.a = j.a; else if (hang.a > 0) { const b = hang.a; hang.a = Math.max(0, hang.a - dt * 5.5); if (b > 0 && !hang.a) sound.door(1); } const c = hang.c, on = hang.a > .015 && c && c.tl && own.includes(c); hole.visible = on; paintN.visible = on && c.k !== 2; paintT.visible = on && c.k === 2; if (!on) return;
-  const [y, f, s] = c.tl, [x, z] = at(c, hang.s.z0, hang.side * hang.s.x0), st = c.st > 1 ? 2 : c.br * .49; HM.array.set([c.cx, y, c.cz, c.yaw, f, c.seed, st, s]); D8.array.set([x, y + f * hang.s.z0 + s * hang.side * hang.s.x0, z, c.yaw - hang.side * hang.a, f, c.seed, st, s]); HM.needsUpdate = D8.needsUpdate = true; }
+  const [y, f, s] = c.tl, [x, z] = at(c, hang.s.z0, hang.side * hang.s.x0), st = c.st > 1 ? c.st : c.br * .49; HM.array.set([c.cx, y, c.cz, c.yaw, f, c.seed, st, s]); D8.array.set([x, y + f * hang.s.z0 + s * hang.side * hang.s.x0, z, c.yaw - hang.side * hang.a, f, c.seed, st, s]); HM.needsUpdate = D8.needsUpdate = true; }
 // ---------- 매 프레임(updateBike 다음) ----------
 function step(dt) {
   if (dt <= 0) return; const me = bike.car; if (me) drive(me, dt);
-  for (const c of [...own]) { if (c === me) continue; const sp = hyp(c.vx, c.vz); if (sp > .04 || Math.abs(c.w) > .04) { const k = Math.max(0, 1 - (veh.job?.c === c ? 13 : 5.5) * dt / Math.max(sp, 1e-3)); c.vx *= k; c.vz *= k; c.w *= Math.exp(-dt * 2.6); if (veh.job?.c === c) { c.cx += c.vx * dt; c.cz += c.vz * dt; c.w = 0; sync(c); } else { const i = move(c, dt); if (i > 4 && hyp(c.cx - bike.x, c.cz - bike.z) < 40) sound.crash(i * .6); } } else if (c.v || c.w) { c.vx = c.vz = c.w = 0; sync(c); } c.br *= Math.exp(-dt * 4); }
+  for (const c of [...own]) { if (c === me) continue; lvl = c.fy ?? 1e9; const sp = hyp(c.vx, c.vz); if (sp > .04 || Math.abs(c.w) > .04) { const k = Math.max(0, 1 - (veh.job?.c === c ? 13 : 5.5) * dt / Math.max(sp, 1e-3)); c.vx *= k; c.vz *= k; c.w *= Math.exp(-dt * 2.6); if (veh.job?.c === c) { c.cx += c.vx * dt; c.cz += c.vz * dt; c.w = 0; sync(c); } else { const i = move(c, dt); if (i > 4 && hyp(c.cx - bike.x, c.cz - bike.z) < 40) sound.crash(i * .6); } } else if (c.v || c.w) { c.vx = c.vz = c.w = 0; sync(c); } c.fy = H(c.cx, c.cz); c.br *= Math.exp(-dt * 4); }
+  lvl = me ? me.fy : bike.y;
   // 멀리 버려진 차는 길로 돌려보낸다. 너무 많으면 조금 가까워도 돌린다
-  for (const c of [...own]) { if (c === me || veh.job?.c === c || c === hang.c && hang.a > 0) continue; const d = hyp(c.cx - bike.x, c.cz - bike.z); if (d > (own.length > 12 ? 90 : 175) && (!c.home || hyp(c.home.x - bike.x, c.home.z - bike.z) > 120)) recycle(c, bike); }
+  for (const c of [...own]) { if (c === me || c.keep || veh.job?.c === c || c === hang.c && hang.a > 0) continue; const d = hyp(c.cx - bike.x, c.cz - bike.z); if (d > (own.length > 12 ? 90 : 175) && (!c.home || hyp(c.home.x - bike.x, c.home.z - bike.z) > 120)) recycle(c, bike); }
   if (veh.pry) pry(dt); if (veh.job) script(veh.job, dt); ch.wide = veh.job && { pull: 1, fly: 1, swing: 1, after: 1, in: 1 }[veh.job.ph] && !veh.job.c.tk ? veh.job.c : null; door(dt);
   if (!bike.walk || veh.job || bike.hold || bike.air || hero.st || hero.dead) veh.near = null; else if ((scan -= dt) < 0) { scan = .1; veh.near = find(); } }

@@ -39,7 +39,7 @@ function build(scene) {
 // ---------- 자리 고르기 ----------
 const drivable = e => e.maj && !e.tun && !e.nc && e.k !== 'busway'; let NET = null;
 function net() { if (NET) return NET; const S = new Set(), seen = new Set(); let b = null, bd = 1e9; for (const e of roads) if (drivable(e)) { at(e, e.L / 2, o); const d = hyp(o.x - 340, o.z - 100); if (d < bd) { bd = d; b = e; } } const Q = b ? [b.a, b.b] : []; for (const i of Q) seen.add(i); while (Q.length) for (const e of nodes.get(Q.pop()).e) if (drivable(e)) { S.add(e); for (const i of [e.a, e.b]) if (!seen.has(i)) { seen.add(i); Q.push(i); } } return NET = S; } // 대학로와 이어진 찻길
-const loc = (c, f) => [c.x + f[1] * c.hx + f[0] * c.hz, c.z + f[1] * c.hz - f[0] * c.hx]; // [왼쪽 x, 앞 z] → 세계좌표
+export const loc = (c, f) => [c.x + f[1] * c.hx + f[0] * c.hz, c.z + f[1] * c.hz - f[0] * c.hx]; // [왼쪽 x, 앞 z] → 세계좌표
 function fits(e, s, d, lv) { // 이 자리에 세울 수 있나 → {x,z,hx,hz}
   at(e, s, o); const hx = o.dx * d, hz = o.dz * d, f = e.w / 2 + OUT, c = { x: o.x - hz * f, z: o.z + hx * f, hx, hz }, far = (p, r) => hyp(c.x - p[0], c.z - p[1]) > r, m = hyp(c.x - HOME.donghak[0], c.z - HOME.donghak[1]);
   if (c.x < M.x0 + 110 || c.x > M.x1 - 110 || c.z < M.z0 + 110 || c.z > M.z1 - 110 || m < (lv < 2 ? 350 : 300) || m > (lv < 2 ? 750 : 850) || !far(HOME.bar, lv < 2 ? 250 : 200) || !far(HOME.cop, 150) || lv < 3 && last && !far(last, 150)) return null;
@@ -51,12 +51,15 @@ function fits(e, s, d, lv) { // 이 자리에 세울 수 있나 → {x,z,hx,hz}
   for (const k of allParked()) if (hyp(k.x - c.x, k.z - c.z) < HALF + (k.half || 2.4) + 1.2) return null; for (const k of own) if (hyp(k.cx - c.x, k.cz - c.z) < 8) return null;
   for (const u of roads) if (u !== e && u.maj && !u.tun && u.k !== 'busway') { const n = u.p.length; if (Math.min(Math.abs(u.p[0] - c.x), Math.abs(u.p[n - 3] - c.x)) > u.L + 12) continue; for (let i = 0; i <= u.L; i += 3) { at(u, i, o); if (hyp(o.x - c.x, o.z - c.z) < u.w / 2 + 1.4) return null; } } // 다른 찻길 위
   const y = H(c.x, c.z); gather(c.x, c.z, 5.4, y + .4, y + 2.4, null, null); for (const z of [-1.7, 0, 1.7]) if (deepest(...loc(c, [0, z]), .98) > .02) return null; if (deepest(...loc(c, STAND), .32) > .02 || deepest(...loc(c, DROP), .55) > .02) return null; return c; } // 가로수·전봇대·시설물
-function pick() {
+// 큰 도로 옆 빈자리 하나: { c: {x,z,hx,hz}, E: [도로, 방향] }. 매번 다르고, 바로 전 자리에서 150m 넘게 떨어진다
+export function seek() {
   const was = room.on; room.on = false; let c = null, E = null; try {
     for (let lv = 0; lv < 4 && !c; lv++) { const L = [...net()].filter(e => e.L > 12 && (lv ? e.w > 6 : e.w > 9)), W = L.reduce((a, e) => a + e.L, 0); if (!L.length) continue; for (let i = 0; i < 260 && !c; i++) { let k = R() * W, e = L[0]; for (const f of L) if ((k -= f.L) <= 0) { e = f; break; } const d = e.one || (R() < .5 ? 1 : -1); c = fits(e, 5 + R() * Math.max(0, e.L - 10), d, lv); if (c) E = [e, d]; } }
     if (!c) { let b = null, bd = 1e9; const P = ROUTE.drop; for (const e of net()) for (let s = 0; s <= e.L; s += 2) { at(e, s, o); const l = hyp(o.x - P[0], o.z - P[1]); if (l < bd) { bd = l; b = [e, s]; } } at(b[0], b[1], o); const d = b[0].one || (((P[0] - o.x) * -o.dz + (P[1] - o.z) * o.dx) >= 0 ? 1 : -1), f = b[0].w / 2 + OUT, hx = o.dx * d, hz = o.dz * d; c = { x: o.x - hz * f, z: o.z + hx * f, hx, hz }; E = [b[0], d]; }
   } finally { room.on = was; }
-  [car.e0, dir] = E; last = [c.x, c.z]; Object.assign(car, { hx: c.hx, hz: c.hz, x: c.x + c.hx * HALF * .67, z: c.z + c.hz * HALF * .67, v: 0, br: 0 }); car.rx = car.x - c.hx * WB; car.rz = car.z - c.hz * WB; st = 'wait'; t = 0; leaf = OPEN; wave = 0; end = false; off = 0; q.fill(0); Object.assign(truck, { x: c.x, z: c.z, y: H(c.x, c.z), yaw: Math.atan2(c.hx, c.hz) });
+  last = [c.x, c.z]; return { c, E }; }
+function pick() {
+  const { c, E } = seek(); [car.e0, dir] = E; Object.assign(car, { hx: c.hx, hz: c.hz, x: c.x + c.hx * HALF * .67, z: c.z + c.hz * HALF * .67, v: 0, br: 0 }); car.rx = car.x - c.hx * WB; car.rz = car.z - c.hz * WB; st = 'wait'; t = 0; leaf = OPEN; wave = 0; end = false; off = 0; q.fill(0); Object.assign(truck, { x: c.x, z: c.z, y: H(c.x, c.z), yaw: Math.atan2(c.hx, c.hz) });
   const w = loc(c, DROP); truck.door = [w[0], H(...w), w[1]]; truck.drop = [w[0], w[1], truck.yaw]; [man.x, man.z] = loc(c, STAND); man.y = H(man.x, man.z); man.yaw = truck.yaw + PI; man.v = 0; man.on = true; truck.on = true; return truck.drop; }
 function show(on) { truck.on = !!on; if (!on) { man.on = false; hide(); } }
 function hide() { if (V) for (const k of [V.body.s, V.lamp.s, V.leaf.s, V.man.s, V.sh]) k.visible = false; const i = extra.indexOf(man); if (i >= 0) extra.splice(i, 1); }

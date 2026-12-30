@@ -36,7 +36,7 @@ export function shades(g) { g.tag = [9, 12, -1, 0];
       surf(g, 5, 8, (u, v) => { const a = u * PI * 2, z = zf(.064) - .001 - v * .094; return hd([q * (.0655 + .0215 * sm(0, .35, v)) + Math.cos(a) * .0018, 1.622 - .004 * v + Math.sin(a) * .0034, z]); }); } // 다리
     surf(g, 6, 6, (u, v) => { const a = u * PI * 2, x = (v - .5) * .020; return hd([x, 1.6215 + .003 * Math.cos(x * 150) + Math.cos(a) * .0024, zf(x) + Math.sin(a) * .0024]); });
 }
-export function body(lo) {
+export function body(lo, more) { // more(g): 이 사람만 드는 물건·안경을 같은 몸에 붙인다
   DT = lo ? 1 : LOW ? .62 : .86; const g = new G(), n = lo ? 7 : 16, m = lo ? 5 : 11, t = (p, mt, f = -1) => { g.tag = [p, mt, f, 0]; return g; }, q2 = lo ? 1 : 2;
   // 상의: 어깨는 넓고 둥글게, 밑단은 안으로 말린다
   t(0, 1); skin(g, [[.835, .150, .110], [.822, .176, .134], [.86, .186, .142], [.95, .183, .139], [1.04, .180, .136, 0, .002], [1.15, .190, .142, 0, .005], [1.26, .196, .139, 0, .005], [1.325, .184, .124, 0, .002], [1.368, .148, .104, 0, -.002], [1.402, .104, .088, 0, -.004], [1.43, .078, .076, 0, -.002]], n, lo ? 9 : 26, .86);
@@ -77,6 +77,7 @@ export function body(lo) {
     t(9, 11, F.mask); surf(g, 16, 8, (u, v) => { const a = .18 + u * (PI - .36), y = 1.505 + v * .083, [rx, rz, cz] = headAt(y), k = .006 + .010 * Math.exp(-(((Math.cos(a)) / .35) ** 2)) * sm(0, .5, v); return hd([Math.cos(a) * (rx + k), y, cz + Math.sin(a) * (rz + k)]); }, false); }
   // 우산: 살마다 천이 처진다
   const R = lo ? 8 : 32; t(12, 8, F.umb); surf(g, R, lo ? 3 : 7, (u, v) => { const a = u * PI * 2, r = Math.sin((1 - v) * 1.12) / Math.sin(1.12), sc = 1 - .075 * (1 - Math.abs(Math.cos(a * 4))) * (1 - v); return [.20 + Math.cos(a) * .56 * r * sc, 2.07 - .25 * Math.pow(r, 2.1) - .012 * (1 - Math.abs(Math.cos(a * 4))) * r, .20 + Math.sin(a) * .56 * r * sc]; }); if (!lo) { t(12, 3, F.umb).tube([.20, 1.12, .20], [.20, 2.12, .20], .007, .006, 6, W); g.tube([.20, 1.10, .20], [.20, 1.20, .20], .013, .013, 7, W, 0, true); }
+  more?.(g);
   return g.geo(true);
 }
 // iQ 어깨·팔꿈치(오른팔 .x/.z, 왼팔 .y/.w), iR 어깨 안쪽 돌림·허리 숙임·비틀기, iS 허벅지·무릎, iT 상체 비중·넘어짐·낮춤·하체 비중, iK.w 좌우 기울기
@@ -89,6 +90,7 @@ void main(){vec3 p=position,n=normal;vL=p;float id=aX.x,m=aX.y,f=aX.z,ph=iB.x,am
  float puff=1.+(iB.w-1.)*.55,pt=floor(iJ.w*7.99),sd=mod(id,2.)>.5?1.:-1.;
  if(m==1.&&pt<4.&&(id<5.||id==10.)){float fr=pt<1.5?9.:13.;float q=abs(fract(p.y*fr+.15*sin(p.x*20.)*step(2.5,pt))-.5)*2.;p+=n*(pt<1.5?.014:.008)*sqrt(max(0.,1.-q*q))*(arm?smoothstep(1.38,1.26,p.y):1.);}
  if(has(18.)&&id==9.){p=(p-vec3(0.,1.492,0.))*vec3(.925,.955,.945)+vec3(0.,1.478,0.);}/* 주인공은 머리 비례를 작게 */
+ if(m==4.&&has(11.)){float k=smoothstep(1.645,1.685,y0);p.xz*=1.-.15*k;p.y-=.014*k;}/* 모자 속 머리카락은 눌러 넣는다 */
  if(has(15.)){if(id==0.)p.x*=mix(.93,.86,smoothstep(.12,.0,abs(p.y-1.05)));if(arm)p.x+=sd*.014;if(leg)p.x*=.95;}
  if(m==1.&&id==0.)p.xz*=puff;if(arm)p.x-=sd*(puff-1.)*.2;
  float L=sin(ph),wu=iT.x,wl=iT.w;float hold=(id==2.||id==4.)&&(has(6.)||has(8.))?1.:0.;

@@ -21,7 +21,7 @@ events.victim = p => { if (now - calm < 30 || p.mute > now || p.inn || p.cop || 
 events.called = p => { p.mute = now + 90; const see = eyes(p); finish(see ? [bike.x, bike.z] : report.loc || [p.x, p.z]); };
 function finish(loc) { report.calls.length && (report.calls = report.calls.filter(q => q.f?.st === 'report')); sound.coin(); dispatch(loc); }
 function snatch() { const p = report.near; if (!p?.f) return false; p.mute = now + 90; p.f.st = 'flee'; p.f.t = 1; sound.clink(.5); events.hit?.(1); talk.say('wit', '목격자', '앗, 내 폰!', () => [p.x, (p.y ?? bike.y) + 1.95, p.z]); notice('cut'); return true; }
-function shop(loc) { report.loc = loc; report.name = '민속주점'; report.who = '민속주점 주인'; report.owner = CALL; } // 막을 수 없는 신고
+function shop(loc, name = '민속주점', who = '민속주점 주인') { report.loc = loc; report.name = name; report.who = who; report.owner = CALL; } // 막을 수 없는 신고
 function seers(r) { let n = 0; for (const p of ppl) if (able(p) && hyp(p.x - bike.x, p.z - bike.z) < r && eyes(p)) n++; return n; } // 지금 나를 볼 수 있는 어른 수
 function reset() { report.who = ''; for (const p of report.calls) if (p.f?.st === 'report') { p.f.st = 'flee'; p.f.t = 1; } report.calls = []; report.owner = 0; report.msgT = 0; report.near = null; }
 function step(dt, cam) { now += dt; report.msgT -= dt; const L = report.calls; for (let i = L.length; i--;) { const p = L[i]; if (!p.on || p.f?.st !== 'report') { L.splice(i, 1); if (p.on && p.f && (LOWST[p.f.st] || p.f.st === 'hurt' || p.f.st === 'toss')) notice('cut'); } else if (p.f.rp && !p.f.said) { p.f.said = 1; talk.say('wit', '목격자', LINE[R() * 3 | 0], () => [p.x, (p.y ?? bike.y) + 1.95, p.z]); } }
