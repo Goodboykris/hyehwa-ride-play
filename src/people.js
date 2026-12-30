@@ -63,7 +63,7 @@ export function updatePeople(dt, t, cam, bike, fr, high) {
     const mx = p.x - ox, mz = p.z - oz, ml = Math.hypot(mx, mz); if (ml > .003) { const y = Math.atan2(mx, mz); let q = y - p.yaw; q = Math.atan2(Math.sin(q), Math.cos(q)); p.yaw += q * Math.min(1, dt * 7); }
     p.y = undefined; act++; put(p);
   }
-  for (const p of extra) if (p.on) put(p);
+  for (const p of extra) if (p.on && !p.ghost /* 끌려가는 사람은 끄는 사람과 부딪히지 않는다 */) put(p);
   updatePeople.f = 1; if (high) return act; for (const k of K) k.n = 0; let n = 0;
   for (const p of ppl) { if (!p.on) continue; const d = Math.hypot(p.x - cam.x, p.z - cam.z); if (d > 210) continue; const y = p.y ?? H(p.x, p.z); S.center.set(p.x, y + 1, p.z); if (!fr.intersectsSphere(S)) continue; const k = K[d < NEAR || p.f && d < 40 ? 0 : 1], w = k.n++ * STR, a = k.b.array; a[w] = p.x; a[w + 1] = y + .015; a[w + 2] = p.z; a[w + 3] = p.yaw + (p.f ? p.f.q[16] : 0); a[w + 4] = p.ph; a[w + 5] = p.f ? p.f.am : clamp(p.v / 1.25, 0, 1.15); a[w + 6] = p.h; a[w + 7] = p.w; for (let i = 0; i < 4; i++) { a[w + 8 + i] = p.J[i]; a[w + 12 + i] = p.P[i]; a[w + 16 + i] = p.K[i]; a[w + 20 + i] = p.F[i]; } if (p.f) packQ(a, w + 24, p.f.q); else a.fill(0, w + 24, w + 40); if (d < 70) { K.sb.array.set([p.x, y, p.z, 0], n++ * 4); } }
   if (hero.on) { const k = K[2], a = k.b.array, w = k.n++ * STR, h = hero; a.set([h.x, h.y, h.z, h.yaw, h.ph, h.am, h.h, h.w, ...h.J, ...h.P, ...h.K, ...h.F], w); packQ(a, w + 24, h.q); K.sb.array.set([h.x, h.blob, h.z, 0], n++ * 4); }

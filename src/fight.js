@@ -182,4 +182,4 @@ export function stepSparks(dt) { for (const s of sparks) if (s.m.visible) { s.t 
 export const canRise = (x, y, z) => sweep(x, y + 1.5, z, x, y + 1.95, z, .1) >= 1; // 머리 위가 막혔는지
 export const foes = fighters;
 
-export const kit = { P, POSE, zero, guard, hurtPose, lying, falling, rising, settle, drop, jolt, walls, layAt, LOWST, ss, cl, wrap, fighters }; // 경찰(police.js)이 같은 동작을 쓴다
+export const kit = { P, POSE, zero, guard, hurtPose, lying, falling, rising, settle, drop, jolt, walls, layAt, LOWST, ss, cl, wrap, fighters, spark }; // 경찰(police.js)이 같은 동작을 쓴다

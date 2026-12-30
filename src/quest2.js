@@ -34,7 +34,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify([heist.st ==
 try { const [a, b, c, d, v] = JSON.parse(localStorage.getItem(KEY) || '[0,0]'); heist.st = a === (v ? 6 : 3) ? 6 : v ? a : a ? 1 : 0; if (heist.st === 6) { heist.cond = c || 100; heist.clean = !!d; } heist.done = b | 0; } catch { /* 처음 */ }
 const note = (k, t) => { heist.msg = k; heist.msgT = t; }, free = () => !cut.on && !pub.in && !hero.dead, me = () => [bike.x, bike.y + 2.1, bike.z], phone = (t, x = 0) => talk.say('wit', '교수 (전화)', t, me, x);
 const OPEN = new URLSearchParams(location.search).has('q2') /* 주소에 ?q2 를 붙이면 간판 일을 안 했어도 교수가 나온다 */;
-const offer = () => heist.st === 0 && (quest.done > 0 || OPEN) && quest.st === 0 && wait < 0 && !cut.on; // 간판 일을 한 번 해내야 소문이 난다
+const offer = () => heist.st === 0 && (quest.done > 0 || OPEN) && quest.st === 0 && !quest.other && wait < 0 && !cut.on; // 간판 일을 한 번 해내야 소문이 난다
 // ---------- 차 ----------
 const car = () => own.find(c => c.home === coupe) || null, body = () => C ? { x: C.cx, z: C.cz, hx: C.hx, hz: C.hz } : { x: coupe.x, z: coupe.z, hx: coupe.dx, hz: coupe.dz }, driving = () => !!C && bike.car === C;
 function bring() { const c = car(); if (!c || bike.car === c || veh.job?.c === c) return false; c.keep = c.dead = false; recycle(c, bike); coupe.lock = true; coupe.st = INDOOR; C = null; return true; } // 차를 주차장 제자리로
@@ -42,10 +42,10 @@ const level = () => garAt(bike.x, bike.z, bike.y) !== null, inside = () => level
 // ---------- 이야기 장면: 교수와 마주 선 두 사람을 어디서든 찍는다 ----------
 const SHOT = { // [앞(교수→주인공), 옆, 높이]: cam, to, at, 화각
   wide: [[.65, 3.4, 1.58], [.65, 2.9, 1.54], [.65, 0, 1.22], 42], over: [[2.35, .66, 1.76], [2.2, .60, 1.74], [0, .02, 1.50], 34], face: [[1.12, .62, 1.62], [1.02, .55, 1.61], [0, 0, 1.55], 34], hero: [[-.85, .62, 1.74], [-.75, .56, 1.73], [STAND, 0, 1.47], 34], side: [[.45, 2.5, 1.50], [.45, 2.25, 1.49], [.25, 0, 1.36], 36] };
-function shots(lines, P, D) {
+export function shots(lines, P, D, who = '교수') {
   const y = H(P[0], P[1]), at = (f, s, h, k) => [P[0] + D[0] * f + D[1] * s * k, y + h, P[1] + D[1] * f - D[0] * s * k], clear = k => { const a = at(...SHOT.wide[2], k), b = at(...SHOT.wide[0], k); return sweep(...a, ...b, .15); }, k = clear(1) >= clear(-1) ? 1 : -1;
   const pull = (a, c) => { const t = sweep(...a, ...c, .14); return t >= 1 ? c : c.map((v, i) => a[i] + (v - a[i]) * Math.max(.3, t)); }, mid = ['over', 'hero', 'face', 'side'], n = lines.length, s = at(STAND, 0, 0, k); s[1] = H(s[0], s[2]);
-  const r = lines.map((text, i) => { const [c, t, a, fov] = SHOT[i === 0 ? 'wide' : i === n - 1 ? 'face' : mid[(i - 1) % 4]], A = at(...a, k); return { who: '교수', text, cam: pull(A, at(...c, k)), to: pull(A, at(...t, k)), at: A, fov }; });
+  const r = lines.map((text, i) => { const [c, t, a, fov] = SHOT[i === 0 ? 'wide' : i === n - 1 ? 'face' : mid[(i - 1) % 4]], A = at(...a, k); return { who, text, cam: pull(A, at(...c, k)), to: pull(A, at(...t, k)), at: A, fov }; });
   r.stand = [...s, Math.atan2(-D[0], -D[1])]; return r; }
 function accept() {
   const L = !heist.done ? ['저기, 잠깐만요. 이쪽으로 좀 와 봐요.', '소문 들었어요. 이 동네에서 곤란한 일은 그쪽을 찾으면 된다면서요?', '내 동료 교수가 얼마 전에 차를 뽑았어요. 아주 비싼 빨간 쿠페. 점심때마다 그 자랑이에요.', '그 차, 나한테 가져와요. 그런데 요즘 차는 키 신호가 있어야 시동이 걸린대요.', '이 복사기를 줄게요. 그 양반 뒤에 바짝 붙어 걸으면 신호가 복사돼요. 지금 국제관 쪽으로 올라가고 있어요.', '겁이 많아서 자꾸 뒤를 돌아봐요. 들키면 안 돼요. 차는 국제관 지하주차장 오른쪽 맨 안쪽이에요.', '카메라도 돌고 경비원도 셋이에요. 가져오면 오십만 원, 흠집까지 없으면 더 줄게요. 경찰은 절대 달고 오지 말고요.'] : ['또 만났네요. 이쪽으로 와요.', '그 양반, 보험금 받아서 똑같은 차를 또 뽑았어요. 그것도 같은 색으로.', '이번엔 겁을 먹어서 더 자주 뒤를 돌아봐요. 자물쇠도 바꿨다니까 시간이 더 걸릴 거예요.', '하던 대로 부탁해요. 조용히.'];
@@ -161,7 +161,8 @@ function gauge() { // [제목, 위 이름, 위 0~1, 아래 이름, 아래 0~1, �
   if (s === 3 && driving() && n.ign < 1) return ['시동 거는 중', '신호', n.ign, '경보', n.alarm, '복사한 키 신호를 맞추고 있어요', false, false, null];
   if (s === 3 && shutter.k > 0) return ['셔터', '내려옴', shutter.k, '경보', n.alarm, shutter.k > .42 ? '막혔어요. 내려서 기둥 옆 스위치로 올리세요' : n.power ? '닫히기 전에 빠져나가세요' : '정전이라 멈췄어요. 지금이에요', shutter.k > .25, false, null];
   if (s === 4) { const f = Math.abs(bike.v) >= FAST; return [n.left > 0 ? `추적기 · ${Math.ceil(n.left)}초` : '추적기 · 경찰이 위치를 받는 중', '신호', n.sig, '시간', cl(n.left / TRACK()), driving() ? f ? '지우는 중. 계속 달리세요' : '시속 30km 이상으로 달리세요' : '차로 돌아가세요', n.left < 20, false, null]; } return null; }
-function panel() { const e = $('#pry'); if (!e) return; const g = gauge(); if (!g) { if (shown) { shown = ''; e.hidden = true; e.classList.remove('car', 'hot', 'seen'); } return; } if (e.hidden) e.hidden = false; const [t, a, p, b, n, d, hot, seen, z] = g, P = e.querySelector('.p'), N = e.querySelector('.n'), Z = P.querySelector('em'); P.querySelector('i').style.width = (cl(p) * 100).toFixed(1) + '%'; N.querySelector('i').style.width = (cl(n) * 100).toFixed(1) + '%';
+const panel = () => { if (!quest.other) show(gauge()); };
+export function show(g) { const e = $('#pry'); if (!e) return; if (!g) { if (shown) { shown = ''; e.hidden = true; e.classList.remove('car', 'hot', 'seen'); } return; } if (e.hidden) e.hidden = false; const [t, a, p, b, n, d, hot, seen, z] = g, P = e.querySelector('.p'), N = e.querySelector('.n'), Z = P.querySelector('em'); P.querySelector('i').style.width = (cl(p) * 100).toFixed(1) + '%'; N.querySelector('i').style.width = (cl(n) * 100).toFixed(1) + '%';
   const k = [t, a, b, d, hot, seen, z && z[0].toFixed(3)].join(); if (k === shown) return; shown = k; e.classList.add('car'); e.classList.toggle('hot', !!hot); e.classList.toggle('seen', !!seen); P.dataset.t = a; N.dataset.t = b; if (Z) { Z.hidden = !z; if (z) { Z.style.left = z[0] * 100 + '%'; Z.style.width = z[1] * 100 + '%'; } } e.firstElementChild.textContent = t; e.lastElementChild.textContent = d; }
 function hud() { // [종류, 제목, 설명]
   if (cut.on || pub.in) return null; const s = heist.st; if (heist.msgT > 0 && !hero.dead) { const M = { fail: s === 2 && ['f', '차를 놓쳤습니다', '차는 주차장으로 돌아갔습니다. 키 신호는 그대로 있어요'], copied: s === 2 && ['c', '키 신호 복사 완료', '2단계 · 국제관 지하주차장에 숨어 들어가세요'], dark: !heist.power && ['c', '정전', '카메라가 꺼졌어요. 경비원이 고치러 옵니다'], light: s === 2 && ['q', '전기가 다시 들어왔습니다', '카메라가 다시 돕니다'], cam: s === 2 && ['f', '카메라에 찍혔습니다', '경비원이 확인하러 옵니다. 숨으세요'], shut: s === 3 && ['f', '셔터가 내려옵니다', heist.power ? '닫히기 전에 들어온 길로 빠져나가세요' : '정전 동안은 멈춰 있어요. 어서 나가세요'], wiped: s === 5 && ['c', '추적기 신호를 지웠습니다', '5단계 · 교수에게 차를 넘기세요'] }[heist.msg]; if (M) return M; }

@@ -13,7 +13,7 @@ export const U = {
   uDT: { value: null }, uSM: { value: null }, uBM: { value: null }, uSMm: { value: new T.Matrix4() }, uBMm: { value: new T.Matrix4() }, uSunD: { value: new T.Vector3(-.7, .5, .5) }, uSunC: { value: new T.Vector3() }, uShA: { value: 0 }, uBmA: { value: 0 },
   uTime: { value: 0 }, uNight: { value: 0 }, uWireR: { value: -1 }, uWireI: { value: -1 }, uWireC: { value: new T.Vector3() },
   uLM: { value: null }, uLMo: { value: new T.Vector4() }, uBeamP: { value: new T.Vector3() }, uBeamD: { value: new T.Vector3(0, 0, -1) }, uBeam: { value: 0 },
-  uFog: { value: .00062 }, uIn: { value: 0 }, uRo: { value: new T.Vector3() }, uRr: { value: new T.Vector2(1, 0) }, uRV: { value: null }, uGar: { value: 0 } /* 국제관 지하주차장 근처 */, uGarL: { value: 1 } /* 그곳 전기: 0 이면 정전 */, // 실내(싸코스): 켜짐, 바닥 원점, 가로축, 구워 둔 빛 부피
+  uFog: { value: .00062 }, uIn: { value: 0 }, uRo: { value: new T.Vector3() }, uRr: { value: new T.Vector2(1, 0) }, uRV: { value: null }, uGar: { value: 0 } /* 국제관 지하주차장 근처 */, uGarL: { value: 1 } /* 그곳 전기: 0 이면 정전 */, uGarS: { value: new T.Vector3(0, 0, 1) } /* 기계실 전등이 흔들린 만큼(a, b)과 밝기 */, // 실내(싸코스): 켜짐, 바닥 원점, 가로축, 구워 둔 빛 부피
 };
 export const GLSL = /* glsl */`
 precision highp float;precision highp sampler3D;
