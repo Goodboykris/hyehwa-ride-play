@@ -58,7 +58,7 @@ function step(dt, cam) {
   const sw = Math.sin(me.ph) * .13 * cl(me.v / 1.4); arm(r, 1, [-.20, 1.10 + .012 * Math.sin(me.ph * 2), .36]); if (guard.radio && st === 'run') arm(r, -1, [.13, 1.44, .17]); else arm(r, -1, [.28, .90, .06 - sw]); w[6] = me.v > 2 ? .15 : .03;
   if (hyp(C.x - me.x, C.z - me.z) > 170) return hide(); S.draw(dt);
   // 손전등 불빛
-  const s = Math.sin(me.yaw), c = Math.cos(me.yaw), hx = me.x - c * .20 + s * .58, hz = me.z + s * .20 + c * .58, hy = me.y + 1.10, pt = -.17, cp = Math.cos(pt), sp = Math.sin(pt), E = cone.matrix.elements, L = cl(ray[NR >> 1] / 5.4, .2, 1); // 가까운 벽에 막히면 짧아진다
-  E.set([c * L, 0, -s * L, 0, -s * sp * L, cp * L, -c * sp * L, 0, s * cp * L, sp * L, c * cp * L, 0, hx, hy, hz, 1]); gl.matrix.elements.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, hx, hy, hz, 1]);
+  const s = Math.sin(me.yaw), c = Math.cos(me.yaw), hx = me.x - c * .20 + s * .58, hz = me.z + s * .20 + c * .58, hy = me.y + 1.10, pt = -.17, cp = Math.cos(pt), sp = Math.sin(pt), L = cl(ray[NR >> 1] / 5.4, .2, 1); // 가까운 벽에 막히면 짧아진다
+  cone.matrix.fromArray([c * L, 0, -s * L, 0, -s * sp * L, cp * L, -c * sp * L, 0, s * cp * L, sp * L, c * cp * L, 0, hx, hy, hz, 1]); gl.matrix.fromArray([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, hx, hy, hz, 1]);
   const P = pool.geometry.attributes.position, K = pool.geometry.attributes.k; let o = 0; for (let n = 0; n < NR; n++) { const u = (n / (NR - 1) - .5) * 2, a = me.yaw + u * HALF, S1 = Math.sin(a), C1 = Math.cos(a), D = ray[n]; for (let j = 0; j < NJ; j++) { const q = 1.0 + (D - 1.0) * j / (NJ - 1), x = me.x + S1 * q, z = me.z + C1 * q; P.array[o * 3] = x; P.array[o * 3 + 1] = floorAt(x, z, me.y) + .035; P.array[o * 3 + 2] = z; const t = q / R0; K.array[o++] = .15 * cl((t - .10) * 6) * (1 - t) ** .8 * (1 - Math.abs(u) ** 3); } } P.needsUpdate = K.needsUpdate = true;
   for (const m of [cone, pool, gl]) { m.visible = true; m.matrixWorld.copy(m.matrix); } }
