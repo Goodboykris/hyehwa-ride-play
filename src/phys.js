@@ -6,7 +6,7 @@ import { list as cars, guests, own, parkedOf, signals } from './traffic.js';
 const C = 4, K = (i, j) => i * 65536 + j, tiles = new Map(), cyls = new Map(), segs = new Map();
 const cellMask = (x, z) => { const i = x - M.x0 | 0, j = z - M.z0 | 0; return i < 0 || j < 0 || i >= MW ? 0 : mask[j * MW + i] || 0; };
 const push = (map, k, v) => { const a = map.get(k); if (a) a.push(v); else map.set(k, [v]); };
-export const phys = { n: 0, ms: 0, contact: 0, hit: 0, skip: null /* 카메라가 지나쳐 볼 차 */, solo: false /* 차는 빼고 모은다 */ };
+export const phys = { n: 0, ms: 0, contact: 0, hit: 0, skip: null /* 카메라가 지나쳐 볼 차 */, solo: false /* 차는 빼고 모은다 */, bars: [] /* 오르내리는 셔터 {x0,z0,x1,z1,y 아래 끝 높이} */ };
 // (땅에서 높이 뜬 국제관 남쪽 계단은 예외로 전부 넣는다)
 // 경영관 회랑 양 끝 계단실(campus5 colonnade)
 const tower = (x, z) => { if (x < -464 || x > -400 || z > -380 || z < -424) return false; const a = (x + 448.4) * .858 - (z + 387.7) * .5135, b = (x + 448.4) * .5135 + (z + 387.7) * .858; return b > -8.9 && b < -.6 && (a > -7.6 && a < -.8 || a > 42.8 && a < 49.7); };
@@ -76,6 +76,7 @@ export function gather(x, z, R, lo, hi, ppl, pk) {
   const car = (cx, cz, hx, hz, half, w, fy) => { if (Math.abs(cx - x) > half + R + 1 || Math.abs(cz - z) > half + R + 1) return; const y = fy ?? H(cx, cz); if (y > hi || y + 1.5 < lo) return; const a = half, P = [[a, w], [a, -w], [-a, -w], [-a, w]].map(([f, s]) => [cx + hx * f - hz * s, cz + hz * f + hx * s]); for (let i = 0; i < 4; i++) seg(P[i][0], P[i][1], P[(i + 1) & 3][0], P[(i + 1) & 3][1]); };
   if (!phys.solo) for (const L of [cars, guests, own]) for (const c of L) if (c.hx !== undefined && Math.abs(c.x - x) < 14 && Math.abs(c.z - z) < 14) car(c.x - c.hx * c.half * .67, c.z - c.hz * c.half * .67, c.hx, c.hz, c.half, c.half > 3.5 ? 1.22 : c.half < 1.4 ? .35 : .88, c.fy);
   if (!phys.solo) for (const c of parkedOf(x, z)) car(c.x, c.z, c.dx, c.dz, c.half, c.half < 1.4 ? .35 : .88, c.fy);
+  for (const b of phys.bars) if (b.y < lo + .85 && lo < 62.5 && Math.max(b.x0, b.x1) > x0 && Math.min(b.x0, b.x1) < x1 && Math.max(b.z0, b.z1) > z0 && Math.min(b.z0, b.z1) < z1) seg(b.x0, b.z0, b.x1, b.z1);
   if (pk) car(pk.x, pk.z, Math.sin(pk.yaw), Math.cos(pk.yaw), .85, .16);
   if (ppl) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const p of ppl.get((Math.floor(x / 8) + i) * 4096 + Math.floor(z / 8) + j) || []) if (!(p.f && (p.f.st === 'down' || p.f.st === 'fall' || p.f.st === 'dead' || p.f.st === 'toss')) && !(lo > H(p.x, p.z) + 1.7) && Math.abs(p.x - x) < R + .3 && Math.abs(p.z - z) < R + .3) O.push([p.x, p.z, .2, 0, 0, p]);
 }
@@ -111,7 +112,7 @@ export function sweep(ax, ay, az, bx, by, bz, r) {
   const car = (cx, cz, hx, hz, half, w, top, fy) => { if (Math.abs(cx - ax) > half + L + 1 || Math.abs(cz - az) > half + L + 1) return; const g = fy ?? H(cx, cz), a = [[(ax - cx) * hx + (az - cz) * hz, dx * hx + dz * hz, half + .1], [(az - cz) * hx - (ax - cx) * hz, dz * hx - dx * hz, w + .1], [ay - g - top / 2, dy, top / 2 + .1]]; let t0 = 0, t1 = 1, ins = true; for (const [p, d, e] of a) { if (Math.abs(p) > e) ins = false; if (Math.abs(d) < 1e-7) { if (Math.abs(p) > e) return; continue; } const u = (-e - p) / d, v = (e - p) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); } if (!ins && t0 < t1 && t0 < best) best = t0; };
   for (const V of [cars, guests, own]) for (const c of V) if (c !== phys.skip && c.hx !== undefined && c.half > 1.4 && Math.abs(c.x - ax) < 18 && Math.abs(c.z - az) < 18) car(c.x - c.hx * c.half * .67, c.z - c.hz * c.half * .67, c.hx, c.hz, c.half, c.half > 3.5 ? 1.22 : .88, c.half > 3.5 ? 3.1 : 1.5, c.fy);
   for (const c of parkedOf(ax, az)) if (c.half > 1.4) car(c.x, c.z, c.dx, c.dz, c.half, .88, 1.5, c.fy);
-  for (const b of camBox) car(...b);
+  for (const b of camBox) car(...b); for (const b of phys.bars) { if (b.y > 90) continue; const ex = b.x1 - b.x0, ez = b.z1 - b.z0, d = dx * ez - dz * ex; if (Math.abs(d) < 1e-9) continue; const px = b.x0 - ax, pz = b.z0 - az, T = (px * ez - pz * ex) / d, w = (px * dz - pz * dx) / d; if (T > 0 && T < best && w > 0 && w < 1 && ay + dy * T > b.y && ay + dy * T < b.y + 2.3) best = T; }
   const n = Math.ceil(L / .25); for (let i = 1; i <= n; i++) { const T = i / n; if (T >= best) break; const x = ax + dx * T, y = ay + dy * T, z = az + dz * T; if (y < (garAt(x, z, y) ?? H(x, z)) + .22) { best = (i - 1) / n; break; } }
   return best < 1 ? Math.max(0, best - .12 / L) : 1; }
 export const trunks = (x, z, R) => [...cyls.values()].flat().filter(c => c[2] >= .13 && c[2] < .4 && Math.hypot(c[0] - x, c[1] - z) < R); // 시험용

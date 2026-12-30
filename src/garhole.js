@@ -12,11 +12,11 @@ export const camBox = []; // 카메라만 막는 상자(비닐 노점 등): [x, 
 
 // 지하 조명(모든 셰이더가 함께 쓴다): 천장 형광등만 비춘다. 하늘빛과 거리 등은 입구 쪽에서만 조금 들어온다. uGar 는 카메라가 가까울 때만 1
 const f1 = v => { const s = String(+v.toFixed(3)); return s.includes('.') ? s : s + '.'; };
-export const GAR_LIT = `uniform float uGar;
+export const GAR_LIT = `uniform float uGar,uGarL;
 vec2 gq(vec3 p){vec2 d=p.xz-vec2(${f1(GAR.x)},${f1(GAR.z)});return vec2(dot(d,vec2(${f1(GAR.rx)},${f1(GAR.rz)})),dot(d,vec2(${f1(-GAR.rz)},${f1(GAR.rx)})));}
 float gw(vec3 p){if(uGar<.5||p.y>62.97||p.y<60.3)return 0.;vec2 g=gq(p);if(g.x<${f1(GAR.A0 - .2)}||g.x>${f1(GAR.A1 + .2)}||g.y<${f1(-GAR.D - .2)})return 0.;return g.y<0.?1.:g.x>-.2&&g.x<${f1(GAR.W + .2)}&&g.y<9.?exp(-g.y*.5):0.;}
 float gl1(vec3 d,vec3 n,float k){float q=dot(d,d);return (.30+.70*max(dot(d,n)/sqrt(q+.01),0.))/(1.+k*q);}
 vec3 glit(vec3 p,vec3 n){vec2 g=gq(p);n=vec3(dot(n.xz,vec2(${f1(GAR.rx)},${f1(GAR.rz)})),n.y,dot(n.xz,vec2(${f1(-GAR.rz)},${f1(GAR.rx)})));float i=floor((g.x-(${f1(LAMP0)}))/${f1(LAMPD)}+.5),L=.05;
  for(int k=-1;k<2;k++){float j=i+float(k);if(j<0.||j>9.||${DEAD.map(d => `abs(j-${f1(d)})<.1`).join('||')})continue;L+=gl1(vec3(j*${f1(LAMPD)}+${f1(LAMP0)}-g.x,62.86-p.y,${f1(LAMPB)}-g.y),n,.15);}
- ${SPOTS.map(q => `L+=.85*gl1(vec3(${f1(q[0])}-g.x,62.86-p.y,${f1(q[1])}-g.y),n,.22);`).join('')}return vec3(.90,1.,.95)*L*.66;}
+ ${SPOTS.map(q => `L+=.85*gl1(vec3(${f1(q[0])}-g.x,62.86-p.y,${f1(q[1])}-g.y),n,.22);`).join('')}return vec3(.90,1.,.95)*(L*.66*uGarL+.016)+vec3(.05,.24,.12)*gl1(vec3(8.4-g.x,62.8-p.y,-14.2-g.y),n,.2);}
 `;

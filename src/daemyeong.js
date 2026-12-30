@@ -185,5 +185,5 @@ void main(){if(uIn>.5){vec3 q=rq(vW);if(q.x>-2.95&&q.x<9.42&&q.y>-3.45&&q.y<2.75
  else if(m==9.){c=a*(.45+.35*abs(dot(n,V)))*lit;c+=a*.12*uNight;gl=1.;}
  else E=a*vC.a*day;
  if(gl>0.){vec3 rf=reflect(V,n);float fr=.06+.8*pow(1.-min(abs(dot(V,n)),1.),4.);c+=sky(rf)*fr*gl;}
- c+=E+gs;c=fog(c,vW,cameraPosition);WIREOUT(step(.7,fract(vW.y*3.))*.6)gl_FragColor=vec4(c,1.);}`, { side: T.DoubleSide, uniforms: { uA: { value: tx } } });
+ if(uGarL<.99&&gw(vW)>.99&&E.g<E.r*1.6)E*=.02+.98*uGarL; /* 정전: 비상구 등만 남는다 */ c+=E+gs;c=fog(c,vW,cameraPosition);WIREOUT(step(.7,fract(vW.y*3.))*.6)gl_FragColor=vec4(c,1.);}`, { side: T.DoubleSide, uniforms: { uA: { value: tx } } });
 }
