@@ -7,7 +7,7 @@ const C = 4, K = (i, j) => i * 65536 + j, tiles = new Map(), cyls = new Map(), s
 const garB = (x, z) => -(x - GAR.x) * GAR.rz + (z - GAR.z) * GAR.rx;
 const cellMask = (x, z) => { const i = x - M.x0 | 0, j = z - M.z0 | 0; return i < 0 || j < 0 || i >= MW ? 0 : mask[j * MW + i] || 0; };
 const push = (map, k, v) => { const a = map.get(k); if (a) a.push(v); else map.set(k, [v]); };
-export const phys = { n: 0, ms: 0, contact: 0, hit: 0, skip: null /* 카메라가 지나쳐 볼 차 */, solo: false /* 차는 빼고 모은다 */, bars: [] /* 오르내리는 셔터 {x0,z0,x1,z1,y 아래 끝 높이} */ };
+export const phys = { n: 0, ms: 0, contact: 0, hit: 0, skip: null /* 카메라가 지나쳐 볼 차 */, solo: false /* 몰고 있는 차가 부딪힐 것: 다른 차와 나무는 빼고 모은다 */, bars: [] /* 오르내리는 셔터 {x0,z0,x1,z1,y 아래 끝 높이} */ };
 // (땅에서 높이 뜬 국제관 남쪽 계단은 예외로 전부 넣는다)
 // 경영관 회랑 양 끝 계단실(campus5 colonnade)
 const tower = (x, z) => { if (x < -464 || x > -400 || z > -380 || z < -424) return false; const a = (x + 448.4) * .858 - (z + 387.7) * .5135, b = (x + 448.4) * .5135 + (z + 387.7) * .858; return b > -8.9 && b < -.6 && (a > -7.6 && a < -.8 || a > 42.8 && a < 49.7); };
@@ -15,18 +15,18 @@ const tower = (x, z) => { if (x < -464 || x > -400 || z > -380 || z < -424) retu
 const rim = (x, z, y, h) => y > h + 14 || !H.patch ? h : Math.max(h, H(x + 1.6, z), H(x - 1.6, z), H(x, z + 1.6), H(x, z - 1.6));
 // 모형 하나를 충돌 자료로 옮긴다. 땅에서 2.3m 안쪽만, 건물 속과 아주 작은 조각은 뺀다. own 이 있으면 나중에 뺄 수 있다
 export function addSolid(mesh, own) {
-  const g = mesh.geometry, p = g.attributes.position?.array, ix = g.index?.array, am = g.attributes.aM?.array; if (!p || !ix || mesh.userData.cut === 15) return; const t0 = performance.now(), loc = new Map(), loc2 = new Map();
+  const g = mesh.geometry, p = g.attributes.position?.array, ix = g.index?.array, am = g.attributes.aM?.array; if (!p || !ix || mesh.userData.cut === 15) return; const t0 = performance.now(), loc = new Map(), loc2 = new Map(), loc3 = new Map() /* 잎·덤불·버팀목 */;
   const n = g.index.count; for (let q = 0; q < n; q += 3) { const a = ix[q] * 3, b = ix[q + 1] * 3, c = ix[q + 2] * 3, ay = p[a + 1], by = p[b + 1], cy = p[c + 1], y0 = Math.min(ay, by, cy), y1 = Math.max(ay, by, cy), ax = p[a], bx = p[b], cx = p[c], az = p[a + 2], bz = p[b + 2], cz = p[c + 2];
     const x0 = Math.min(ax, bx, cx), x1 = Math.max(ax, bx, cx), z0 = Math.min(az, bz, cz), z1 = Math.max(az, bz, cz); if (x1 - x0 < .05 && z1 - z0 < .05 && y1 - y0 < .12 || x1 - x0 + z1 - z0 < .004) continue;
     const gx = (ax + bx + cx) / 3, gz = (az + bz + cz) / 3, h = H(gx, gz), gg = garAt(gx, gz, 0, .6) !== null, gs = gg && am && am[ix[q] * 4 + 3] === 3, gb = gg ? garB(gx, gz) : 0, gr = gs || gg && gb > -.55; if (gr ? y0 > 65 || y0 > 62.5 && y1 < 63 /* 지하 천장·보·배관: 높이는 garAt 이 막는다 */ : gx > -232 && gx < -221 && gz > -221.5 && gz < -203 ? y0 > 66 : tower(gx, gz) ? y0 > 86 : y0 > h + 2.3 && (x1 - x0 < 6 && z1 - z0 < 6 || y0 > Math.max(h, H(ax, az), H(bx, bz), H(cx, cz)) + 2.3) && y0 > rim(gx, gz, y0, h) + 2.3 || y1 < h - .3 && y1 < H(ax, az) - .3) continue;
     if (am && am[ix[q] * 4 + 2] === 11 && y0 > h + .7) continue; // 잎은 울타리처럼 땅에 붙은 것만
     if (!gs && cellMask(ax, az) === 1 && cellMask(bx, bz) === 1 && cellMask(cx, cz) === 1) continue;
-    const i0 = Math.floor(x0 / C), i1 = Math.floor(x1 / C), j0 = Math.floor(z0 / C), j1 = Math.floor(z1 / C); if ((i1 - i0) * (j1 - j0) > 400) continue; phys.n++;
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const m of [!gs || gb > -8 ? loc : null, gr && gb < 4 && y0 < 62.9 ? loc2 : null]) { if (!m) continue; const k = K(i, j); let l = m.get(k); if (!l) m.set(k, l = []); l.push(ax, ay, az, bx, by, bz, cx, cy, cz); } }
-  for (const [k, l] of loc) push(tiles, k, { own, t: Float32Array.from(l) }); for (const [k, l] of loc2) push(under, k, { own, t: Float32Array.from(l) }); phys.ms += performance.now() - t0;
+    const soft = am && (am[ix[q] * 4 + 2] === 11 || am[ix[q] * 4 + 2] !== 4 && am[ix[q] * 4 + 3] === 2.25), i0 = Math.floor(x0 / C), i1 = Math.floor(x1 / C), j0 = Math.floor(z0 / C), j1 = Math.floor(z1 / C); if ((i1 - i0) * (j1 - j0) > 400) continue; phys.n++;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const m of [!gs || gb > -8 ? soft ? loc3 : loc : null, gr && gb < 4 && y0 < 62.9 ? loc2 : null]) { if (!m) continue; const k = K(i, j); let l = m.get(k); if (!l) m.set(k, l = []); l.push(ax, ay, az, bx, by, bz, cx, cy, cz); } }
+  for (const [k, l] of loc) push(tiles, k, { own, t: Float32Array.from(l) }); for (const [k, l] of loc3) push(tiles, k, { own, soft: true, t: Float32Array.from(l) }); for (const [k, l] of loc2) push(under, k, { own, t: Float32Array.from(l) }); phys.ms += performance.now() - t0;
 }
 export function dropSolid(own) { for (const [k, l] of tiles) { const m = l.filter(q => q.own !== own); if (m.length !== l.length) m.length ? tiles.set(k, m) : tiles.delete(k); } }
-export const addCyl = (x, z, r, h) => push(cyls, K(Math.floor(x / C), Math.floor(z / C)), [x, z, r, H(x, z) - .3, H(x, z) + h]);
+export const addCyl = (x, z, r, h, tree = 0 /* 나무·덤불: 차는 그냥 지나간다 */) => push(cyls, K(Math.floor(x / C), Math.floor(z / C)), [x, z, r, H(x, z) - .3, H(x, z) + h, null, tree]);
 export function initPhys(scene) {
   for (const s of signals) addCyl(s.x, s.z, .11, 6);
   scene.traverse(o => { if (o.userData.solid) addSolid(o); });
@@ -65,13 +65,13 @@ export function gather(x, z, R, lo, hi, ppl, pk) {
   if (room.on) return roomGather(x, z, R, lo, hi);
   sn = 0; O.length = 0; const x0 = x - R, x1 = x + R, z0 = z - R, z1 = z + R, dp = garDeep(x, z, lo), TL = dp ? under : tiles, SG = dp ? NONE : segs, CY = dp ? NONE : cyls;
   for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = K(i, j);
-    for (const { t } of TL.get(k) || []) for (let q = 0; q < t.length; q += 9) { const ax = t[q], ay = t[q + 1], az = t[q + 2], bx = t[q + 3], by = t[q + 4], bz = t[q + 5], cx = t[q + 6], cy = t[q + 7], cz = t[q + 8];
+    for (const { t, soft } of TL.get(k) || []) for (let q = soft && phys.solo ? 1e9 : 0; q < t.length; q += 9) { const ax = t[q], ay = t[q + 1], az = t[q + 2], bx = t[q + 3], by = t[q + 4], bz = t[q + 5], cx = t[q + 6], cy = t[q + 7], cz = t[q + 8];
       if (ax < x0 && bx < x0 && cx < x0 || ax > x1 && bx > x1 && cx > x1 || az < z0 && bz < z0 && cz < z0 || az > z1 && bz > z1 && cz > z1 || ay <= lo && by <= lo && cy <= lo || ay >= hi && by >= hi && cy >= hi) continue;
       const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay), ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az), nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); if (Math.abs(ny) > .72 * Math.hypot(nx, ny, nz)) continue;
       // 띠로 자른 뒤 위에서 본 가장 긴 선분으로 줄인다
       const P = clip(ax, ay, az, bx, by, bz, cx, cy, cz, lo, hi); let bd = -1, u = 0, v = 0; for (let a = 0; a < P; a++) for (let b = a + 1; b < P; b++) { const d = (Px[a] - Px[b]) ** 2 + (Pz[a] - Pz[b]) ** 2; if (d > bd) { bd = d; u = a; v = b; } } if (bd >= 0) seg(Px[u], Pz[u], Px[v], Pz[v]); }
     for (const e of SG.get(k) || []) if (e[6] > lo && e[5] < hi) seg(e[0], e[1], e[2], e[3]);
-    for (const c of CY.get(k) || []) if (c[4] > lo && c[3] < hi) O.push(c); }
+    for (const c of CY.get(k) || []) if (!(c[6] && phys.solo) && c[4] > lo && c[3] < hi) O.push(c); }
   // 지하로 내려가는 구멍 등 모형만으로 막히지 않는 자리(1m 격자)
   for (let i = Math.floor(x0 - M.x0); i <= x1 - M.x0; i++) for (let j = Math.floor(z0 - M.z0); j <= z1 - M.z0; j++) if (mask[j * MW + i] === 3) O.push([i + .5 + M.x0, j + .5 + M.z0, .5, 0, 0]);
   const car = (cx, cz, hx, hz, half, w, fy) => { if (Math.abs(cx - x) > half + R + 1 || Math.abs(cz - z) > half + R + 1) return; const y = fy ?? H(cx, cz); if (y > hi || y + 1.5 < lo) return; const a = half, P = [[a, w], [a, -w], [-a, -w], [-a, w]].map(([f, s]) => [cx + hx * f - hz * s, cz + hz * f + hx * s]); for (let i = 0; i < 4; i++) seg(P[i][0], P[i][1], P[(i + 1) & 3][0], P[(i + 1) & 3][1]); };
@@ -102,13 +102,13 @@ export function sweep(ax, ay, az, bx, by, bz, r) {
   const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz); if (L < .02) return 1; const h = Math.hypot(dx, dz) || 1e-6, rx = dz / h, rz = -dx / h, ux = -dy * dx / (h * L), uy = h / L, uz = -dy * dz / (h * L); let best = 1;
   const x0 = Math.min(ax, bx) - r, x1 = Math.max(ax, bx) + r, y0 = Math.min(ay, by) - r, y1 = Math.max(ay, by) + r, z0 = Math.min(az, bz) - r, z1 = Math.max(az, bz) + r, thin = [1, 1, 1, 1, 1], R = OF.map(([a, b]) => [ax + (rx * a + ux * b) * r, ay + uy * b * r, az + (rz * a + uz * b) * r]), dp = garDeep(ax, az, ay), TL = dp ? under : tiles, CY = dp ? NONE : cyls, out = !dp && cellMask(ax, az) !== 1;
   for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = K(i, j);
-    for (const { t } of TL.get(k) || []) for (let q = 0; q < t.length; q += 9) { const Ax = t[q], Bx = t[q + 3], Cx = t[q + 6]; if (Ax < x0 && Bx < x0 && Cx < x0 || Ax > x1 && Bx > x1 && Cx > x1) continue; const Az = t[q + 2], Bz = t[q + 5], Cz = t[q + 8]; if (Az < z0 && Bz < z0 && Cz < z0 || Az > z1 && Bz > z1 && Cz > z1) continue; const Ay = t[q + 1], By = t[q + 4], Cy = t[q + 7]; if (Ay < y0 && By < y0 && Cy < y0 || Ay > y1 && By > y1 && Cy > y1) continue;
+    for (const { t, soft } of TL.get(k) || []) for (let q = soft && phys.skip ? 1e9 : 0; q < t.length; q += 9) { const Ax = t[q], Bx = t[q + 3], Cx = t[q + 6]; if (Ax < x0 && Bx < x0 && Cx < x0 || Ax > x1 && Bx > x1 && Cx > x1) continue; const Az = t[q + 2], Bz = t[q + 5], Cz = t[q + 8]; if (Az < z0 && Bz < z0 && Cz < z0 || Az > z1 && Bz > z1 && Cz > z1) continue; const Ay = t[q + 1], By = t[q + 4], Cy = t[q + 7]; if (Ay < y0 && By < y0 && Cy < y0 || Ay > y1 && By > y1 && Cy > y1) continue;
       const ex = Bx - Ax, ey = By - Ay, ez = Bz - Az, fx = Cx - Ax, fy = Cy - Ay, fz = Cz - Az, nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx, den = nx * dx + ny * dy + nz * dz; if (Math.abs(den) < 1e-7) continue;
       const slim = Math.hypot(nx, ny, nz) < .25 * Math.max(Math.hypot(ex, ey, ez), Math.hypot(fx, fy, fz), Math.hypot(ex - fx, ey - fy, ez - fz));
       for (let n = 0; n < 5; n++) { const o = R[n], sx = o[0] - Ax, sy = o[1] - Ay, sz = o[2] - Az, T = -(nx * sx + ny * sy + nz * sz) / den; if (T < 0 || T > 1 || T >= (slim ? thin[n] : best)) continue;
         const cx = dy * sz - dz * sy, cy = dz * sx - dx * sz, cz = dx * sy - dy * sx, u = (fx * cx + fy * cy + fz * cz) / den, v = -(ex * cx + ey * cy + ez * cz) / den; if (u < 0 || v < 0 || u + v > 1) continue; if (slim) thin[n] = T; else best = T; } }
     if (out) for (const e of segs.get(k) || []) for (const o of R) { const ex = e[2] - e[0], ez = e[3] - e[1], d = dx * ez - dz * ex; if (Math.abs(d) < 1e-9) continue; const px = e[0] - o[0], pz = e[1] - o[2], T = (px * ez - pz * ex) / d, w = (px * dz - pz * dx) / d; if (T < 0 || T >= best || w < 0 || w > 1) continue; const y = o[1] + dy * T; if (y > e[5] && y < e[6]) best = T; }
-    for (const c of CY.get(k) || []) { if (c[2] < .13) continue; const q = c[2] + .1, px = ax - c[0], pz = az - c[1], A = dx * dx + dz * dz, B = px * dx + pz * dz, G = px * px + pz * pz - q * q, D2 = B * B - A * G; if (G <= 0 || D2 < 0 || A < 1e-9) continue; const T = (-B - Math.sqrt(D2)) / A; if (T < 0 || T >= best) continue; const y = ay + dy * T; if (y > c[3] && y < c[4]) best = T; } }
+    for (const c of CY.get(k) || []) { if (c[2] < .13 || c[6] && phys.skip /* 차를 따라가는 카메라는 지나온 나무에 걸리지 않는다 */) continue; const q = c[2] + .1, px = ax - c[0], pz = az - c[1], A = dx * dx + dz * dz, B = px * dx + pz * dz, G = px * px + pz * pz - q * q, D2 = B * B - A * G; if (G <= 0 || D2 < 0 || A < 1e-9) continue; const T = (-B - Math.sqrt(D2)) / A; if (T < 0 || T >= best) continue; const y = ay + dy * T; if (y > c[3] && y < c[4]) best = T; } }
   if (thin.filter(t => t < 1).length > 3) best = Math.min(best, ...thin);
   const car = (cx, cz, hx, hz, half, w, top, fy) => { if (Math.abs(cx - ax) > half + L + 1 || Math.abs(cz - az) > half + L + 1) return; const g = fy ?? H(cx, cz), a = [[(ax - cx) * hx + (az - cz) * hz, dx * hx + dz * hz, half + .1], [(az - cz) * hx - (ax - cx) * hz, dz * hx - dx * hz, w + .1], [ay - g - top / 2, dy, top / 2 + .1]]; let t0 = 0, t1 = 1, ins = true; for (const [p, d, e] of a) { if (Math.abs(p) > e) ins = false; if (Math.abs(d) < 1e-7) { if (Math.abs(p) > e) return; continue; } const u = (-e - p) / d, v = (e - p) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); } if (!ins && t0 < t1 && t0 < best) best = t0; };
   for (const V of [cars, guests, own]) for (const c of V) if (c !== phys.skip && c.hx !== undefined && c.half > 1.4 && Math.abs(c.x - ax) < 18 && Math.abs(c.z - az) < 18) car(c.x - c.hx * c.half * .67, c.z - c.hz * c.half * .67, c.hx, c.hz, c.half, c.half > 3.5 ? 1.22 : .88, c.half > 3.5 ? 3.1 : 1.5, c.fy);
