@@ -93,6 +93,9 @@ function bend(c) { const [e, d] = c.q[0], left = c.e.L - c.s; at(c.e, c.d > 0 ? 
   c.nl = nl; c.arc = { p: [c.x, c.z, px, pz, px + bx * R, pz + bz * R], L: left + b, u: 0 }; }
 const T1 = {}, by = new Map(), cell = new Map();
 const state = (c, ph, t) => { if (!c.p1 || !c.p0) return 2; const u = (t + c.off) % 44, q = ph ? (u + 22) % 44 : u; return q < 18 ? 2 : q < 20.5 ? 1 : 0; };
+// 지금 이 길을 s 자리에서 건너도 되나: 신호가 있으면 차가 빨간불일 때, 없으면 다가오는 차가 없을 때
+export function canCross(e, s, t) { if (!e.maj) return true; const g = [e.sg1, e['sg-1']].filter(Boolean); at(e, s, o); const X = o.x, Z = o.z, T = e.w / 1.3 + 1; if (g.length && g.some(q => state(q.c, q.ph, t) !== 0 || state(q.c, q.ph, t + Math.min(T, 9)) !== 0)) return false;
+  for (const c of cars) { const a = X - c.x, b = Z - c.z, d = Math.hypot(a, b); if (d > 34) continue; const f = a * (c.hx || 0) + b * (c.hz || 0); if (f > 0 && c.v > 1 && d < 6 + c.v * 2.2 && f > d * .8 || d < e.w / 2 && c.v > .4) return false; } return true; }
 export function updateTraffic(dt, t, cam, bike, peopleHash) {
   signals.forEach((s, i) => { S.sb.array[i * 8 + 5] = state(s.c, s.ph, t); }); S.sb.needsUpdate = true;
   by.clear(); cell.clear(); for (const c of cars) { const k = c.e.id * 2 + (c.d > 0 ? 1 : 0); let a = by.get(k); if (!a) by.set(k, a = []); a.push(c); const g = Math.floor(c.x / 16) * 1000 + Math.floor(c.z / 16); let b = cell.get(g); if (!b) cell.set(g, b = []); b.push(c); }
