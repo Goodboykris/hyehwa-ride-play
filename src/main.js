@@ -20,7 +20,7 @@ import { buildRotary } from './rotary.js';
 import { rotaryData, rotaryMask } from './rotary2.js';
 import { plazaData, plazaMask, buildPlaza } from './plaza.js';
 import { drunk } from './drunk.js'; import { pub, initPub, use as pubUse, step as pubStep, seeOut, leave as pubLeave, put as pubPut, enter as pubEnter, buildPub, key as pubKey, pose as pubPose } from './pub.js';
-import { veh } from './car.js'; import { quest } from './quest.js'; import { heist } from './quest2.js'; import { grade } from './quest3.js'; import { CEL } from './cell.js'; import { buildCellar } from './cellar.js'; import { truck } from './truck.js'; import { scene as cut } from './scene.js';
+import { veh } from './car.js'; import { quest } from './quest.js'; import { heist } from './quest2.js'; import { grade, START } from './quest3.js'; import { CEL } from './cell.js'; import { buildCellar } from './cellar.js'; import { truck } from './truck.js'; import { scene as cut } from './scene.js';
 import { zone, loadZone, buildZone, updateZone, warmZone } from './zone.js';
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search);
 const step = async (p, m) => { $('#msg').textContent = m; await (p === 100 ? window.BAR.end() : new Promise(r => setTimeout(r, 30))); }; // 진행 바는 index.html 의 BAR 가 따로 움직인다
@@ -37,6 +37,7 @@ async function init() {
   // 두 변형(일반/와이어) 모두 미리 컴파일해 전환 시 끊김 방지
   R.setRenderTarget(rt); for (const c of [...mats]) c.mesh.visible = c.mesh.visible; await R.compileAsync(scene, cam); setWire(true); await R.compileAsync(scene, cam); setWire(false);
   const upS = new T.Scene(); upS.matrixWorldAutoUpdate = false; zone.upload = m => { m.geometry.setDrawRange(0, 0); m.frustumCulled = false; upS.children = [m]; R.setRenderTarget(rt); R.render(upS, cam); upS.children = []; m.frustumCulled = true; m.geometry.setDrawRange(0, Infinity); };
+  if (START) { const [x, z, a] = START; Object.assign(bike, { x, z, y: W.H(x, z), yaw: a, face: a, auto: false }); mode(true); } // 처음 온 사람은 의뢰할 학생 앞에서 시작한다
   warmZone(bike); drawMap(); await step(96, '첫 장면을 준비하는 중'); const ho = bike.hold; for (const q of [1, 8, 12, 17, 19.5, 20.5]) { it = q; for (let i = 0; i < 4; i++) tick(0); APP.sync(); } it = 0; capN = 0; cap(); $('#skip').hidden = true; bike.hold = ho; U.uNight.value = .26; setWire(false); U.uWireR.value = U.uWireI.value = -1; uDim.value = 0; await step(100, '출발'); if (LOW) { await Promise.all([startGate(), measureHz()]); restore(); } else await startGate(); $('#load').classList.add('off'); last = performance.now(); if (Q.has('ride')) endIntro(); R.setAnimationLoop(frame);
 }
 // ---------- 렌더 타깃 / 포스트 ----------
@@ -109,7 +110,7 @@ function cameraStep(dt) {
     return;
   }
   it += dt; const t = it, cx = 330, cz = 60, y0 = 45; // 항공샷: 대학로 상공 선회 → 와이어프레임 → 골목 급강하
-  if (capN < 1 && t > .8) { capN = 1; cap('혜화', '2026년 12월, 눈 오는 저녁'); $('#skip').hidden = false; } if (capN < 2 && t > 6.4) { capN = 2; cap(); } if (capN < 3 && t > 9.2) { capN = 3; cap('건물 ' + W.D.bld.length.toLocaleString() + '채', `실제 외곽선 전부 · 층수 실측 ${W.M.flo.toLocaleString()}채 · 실제 상호 ${W.D.shops.length.toLocaleString()}곳`); } if (capN < 4 && t > 13.4) { capN = 4; cap(); }
+  if (capN < 1 && t > .8) { capN = 1; cap('혜화', '2026년 12월, 눈 오는 저녁'); $('#skip').hidden = false; } if (capN < 2 && t > 6.4) { capN = 2; cap(); } if (capN < 3 && t > 9.2) { capN = 3; cap('건물 ' + W.D.bld.length.toLocaleString() + '채', `실제 외곽선 전부 · 층수 실측 ${W.M.flo.toLocaleString()}채 · 실제 상호 ${W.D.shops.length.toLocaleString()}곳`); } if (capN < 4 && t > 13.4) { capN = 4; cap(); } if (START && capN < 5 && t > 15.2) { capN = 5; cap('C+을 A+로', '성적을 안 준 교수님, 가만두지 않겠습니다'); }
   const a = 2.45 - t * .062, rad = lerp(1020, 560, smooth(0, 14, t)), h = lerp(430, 270, smooth(0, 14, t)); cA.set(cx + Math.sin(a) * rad, y0 + h, cz + Math.cos(a) * rad); m4.lookAt(cA, cB.set(cx, y0 + 10, cz), cam.up); qa.setFromRotationMatrix(m4);
   U.uWireC.value.set(cx, 0, cz); U.uWireR.value = t < 6.6 ? -1 : Math.pow(smooth(6.6, 11, t), 1.4) * 4200; if (t > 6.5) setWire(true);
   if (t > 13.6) { const k = smooth(13.6, 19.6, t), e = k * k * (3 - 2 * k); if (view === 1) chase(dt, cB, qb, eul); else fps1(dt, cB, qb); const fx = Math.sin(bike.yaw), fz = Math.cos(bike.yaw), k1 = smooth(0, .72, k); const X = lerp(cA.x, cB.x - fx * 26 * (1 - k), k1), Z = lerp(cA.z, cB.z - fz * 26 * (1 - k), k1); cam.position.set(X, lerp(cA.y, cB.y, 1 - Math.pow(1 - e, 1.5)), Z); if (cam.position.y < cB.y + 9 && k < .98) { cam.position.x = lerp(cam.position.x, cB.x, .5); cam.position.z = lerp(cam.position.z, cB.z, .5); }

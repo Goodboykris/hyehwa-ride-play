@@ -215,7 +215,7 @@ export function buildSnow(scene) {
 attribute float aR;varying float vA;varying vec3 vL;uniform float uPx,uAmt;` + vGL() + `void main(){vec3 B=vec3(38.,20.,38.);vec3 p=position*B;
  p.y-=uTime*(1.1+aR*.9);p.x+=uTime*.55+sin(uTime*(.6+aR)+aR*60.)*.6;p.z+=uTime*.2+cos(uTime*(.5+aR*.8)+aR*40.)*.6;
  vec3 o=cameraPosition-B*.5;p=mod(p-o,B)+o;vec4 v=viewMatrix*vec4(p,1.);float d=-v.z;gl_Position=projectionMatrix*v;
- float s=(.026+aR*.030)*uPx/max(d,.1);gl_PointSize=clamp(s,1.5,26.);vA=min(1.,s/1.5)*smoothstep(.3,2.6,d)*smoothstep(21.,13.,d)*step(aR,uAmt)*(.55+.45*aR);if(uIn>.5&&rin(rq(p)))vA=0.;
+ float s=(.026+aR*.030)*uPx/max(d,.1);gl_PointSize=clamp(s,1.5,26.);vA=min(1.,s/1.5)*smoothstep(.3,2.6,d)*smoothstep(21.,13.,d)*step(aR,uAmt)*(.55+.45*aR);if(uIn>.5&&rin(rq(p))||uGar>.5&&gw(p)>.6)vA=0.; // 술집·지하주차장·지하실 안에는 눈이 오지 않는다
  vL=amb(vec3(0.,1.,0.))*2.3+vec3(.05,.05,.06)*uNight+lmap(p).rgb*uNight*.55;}`, fragmentShader: `varying float vA;varying vec3 vL;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vL,smoothstep(.5,.15,d)*vA*.85);}` });
   const o = new T.Points(g, m); o.frustumCulled = false; o.renderOrder = 20; scene.add(o); return m.uniforms;
 }

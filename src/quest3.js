@@ -36,8 +36,9 @@ let T = null /* 그 교수 */, spec = null, wait = 0, calm = 0, clock = 0, F1 = 
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify([g.st > 6 ? g.st : g.st ? 1 : 0, g.done, g.clean ? 1 : 0, g.known ? 1 : 0])); } catch { /* 저장 불가 */ } };
 try { const [a, b, c, d] = JSON.parse(localStorage.getItem(KEY) || '[0,0,1,0]'); g.st = a > 6 ? 8 === a ? 8 : 7 : a ? 1 : 0; g.done = b | 0; g.clean = c !== 0; g.known = !!d; } catch { /* 처음 */ }
 const note = (k, t) => { g.msg = k; g.msgT = t; }, free = () => !cut.on && !pub.in && !hero.dead, foot = () => bike.walk && free() && !veh.job && !bike.air && !['down', 'up'].includes(hero.st), lips = p => () => [p.x, p.y + (p.mode === 'sit' || p.mode === 'desk' ? 1.62 : 2.0), p.z], say = (p, who, t, x = 0) => talk.say('wit', who, t, lips(p), x), prof = (t, x = 0) => say(T, '교수', t, x);
-const OPEN = new URLSearchParams(location.search).has('q3') /* 주소에 ?q3 을 붙이면 앞의 의뢰를 안 했어도 학생이 나온다 */;
-const offer = () => g.st === 0 && (heist.done > 0 || OPEN) && heist.st === 0 && quest.st === 0 && wait < 0 && !cut.on;
+const FIRST = () => !g.done && !heist.done && !quest.done && !heist.st && !quest.st; // 아직 아무 의뢰도 끝내지 않은 사람: 이 의뢰가 첫 의뢰다
+export const START = FIRST() && g.st < 2 ? [HALL.x + HALL.d[0] * 9, HALL.z + HALL.d[1] * 9, Math.atan2(-HALL.d[0], -HALL.d[1])] : null; // 처음 온 사람이 서 있을 자리: 학생이 보이고 말을 거는 거리
+const offer = () => g.st === 0 && heist.st === 0 && quest.st === 0 && wait < 0 && !cut.on;
 const zone = () => celZone(bike.x, bike.z, bike.y), inRoom = () => zone() === 0, close = (x = bike.x, z = bike.z, r = 45) => hyp(x - MOUTH[0], z - MOUTH[1]) < r;
 // ---------- 생김새 단서: 코트 색, 목도리, 가방. 닮은 네 사람은 하나씩 다르다 ----------
 const COATS = [['베이지색', '#b0945f'], ['남색', '#16244a'], ['회색', '#7d8086'], ['밤색', '#4d2a1b'], ['초록색', '#24452f']], SCARF = [['빨간 목도리', '#a01a1e'], ['노란 목도리', '#c98f1e'], ['파란 목도리', '#2a5fa0'], ['목도리 없음', null]], BAG = [['배낭', 'pack'], ['에코백', 'tote'], ['빈손', null]];
@@ -177,7 +178,7 @@ function student(dt) { // 학생회관 앞의 학생
 const ring = () => pub.in || cut.on || hero.dead || law.stars ? null : offer() || g.st === 7 ? g.home : null;
 const marks = () => { if (offer() || g.st === 7) return [[g.home[0], g.home[2], '학']]; if (g.st !== 1) return []; return g.known ? T?.on && T.mode !== 'run' ? [[T.x, T.z, 'C+']] : [] : farOff(25) ? [] : crowd.filter(p => p.on && !p.clear).map(p => [p.x, p.z, '?']); };
 const car_ = () => C && [C.cx, C.cz, (C.fy ?? bike.y) + 1.9], stairs = () => zone() < 3 ? [DOORF[0], DOORF[1], F0 + 1.7] : [TOP[0], TOP[1], CEL.top + 1.6];
-function goal() { if (pub.in || hero.dead || cut.on || busy) return null; const s = g.st; if (s === 1) return g.known ? T?.on && T.mode !== 'run' ? [T.x, T.z, T.y + 2.3] : null : farOff() ? [place.x, place.z, H(place.x, place.z) + 2.3] : null;
+function goal() { if (pub.in || hero.dead || cut.on || busy) return null; const s = g.st; if (!s) return offer() && FIRST() && !law.stars ? [g.home[0], g.home[2], g.home[1] + 2.3] : null; if (s === 1) return g.known ? T?.on && T.mode !== 'run' ? [T.x, T.z, T.y + 2.3] : null : farOff() ? [place.x, place.z, H(place.x, place.z) + 2.3] : null;
   if ((s === 2 || s === 4) && ko && T.mode !== 'carry') return [T.x, T.z, T.y + 1.1]; if (s === 2) return last && own.includes(last) ? [last.cx, last.cz, (last.fy ?? bike.y) + 1.9] : null; if (s === 3) return bike.car === C ? close(C.cx, C.cz, 14) ? null : [MOUTH[0], MOUTH[1], H(...MOUTH) + 2.4] : veh.job ? null : car_();
   if (s === 4) { if (inRoom()) { const [x, z] = celXZ(...CHAIR); return [x, z, F0 + 1.1]; } return stairs(); } if ((s === 5 || s === 6) && !inRoom()) return stairs(); return s === 7 && kid.on ? [kid.x, kid.z, kid.y + 2.3] : null; }
 // ---------- 매 프레임 ----------
@@ -228,5 +229,5 @@ function hud() { // [종류, 제목, 설명]
   if (s === 7) return law.stars ? ['f', '경찰부터 따돌리세요', '그다음 학생에게'] : ['q', '학생에게 알려 주세요', '학생회관 앞에서 기다리고 있어요']; return null; }
 function build(scene) {
   const x = HALL.x + HALL.d[0] * 2.3, z = HALL.z + HALL.d[1] * 2.3; g.home = [x, H(x, z), z]; buildCast(scene); boiler.build(scene); for (const o of wards) o.build(scene); boiler.screen('off'); cone = fan(scene, [1, .78, .20], { R: 12, half: 1.0, NR: 13, NJ: 6, near: 1, gain: .17 });
-  quest.aux = { get ring() { return heist.ring || grade.ring; }, get goal() { return heist.goal || grade.goal; }, get tense() { return Math.max(heist.tense, grade.tense); } };
+  const nearer = (a, b) => a && b ? hyp(a[0] - bike.x, a[2] - bike.z) < hyp(b[0] - bike.x, b[2] - bike.z) ? a : b : a || b; quest.aux = { get ring() { return nearer(heist.ring, grade.ring); /* 두 의뢰인이 함께 기다리면 가까운 쪽 */ }, get goal() { return heist.goal || grade.goal; }, get tense() { return Math.max(heist.tense, grade.tense); } };
   const b = document.querySelector('#act'), up = () => { g.btn = false; }; b.addEventListener('pointerdown', () => { if (pub.near === 'pick') g.btn = true; }, true); for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, up, true); }
