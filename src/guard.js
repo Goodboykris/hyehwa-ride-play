@@ -19,7 +19,8 @@ const PACE = 1.35, SEEK = 2.3, RUN = 3.8, R0 = 10, HALF = .47;
 const IN = [[-23.5, M1, 3], [-11, M1], [3, M1, 1.8], [16, M1], [26.4, M1, 3.2], [16, M1], [3, M1, 1.8], [-11, M1]], IN2 = [[-11, M2, 2.4], [5.3, M2, 1.5], [16, M2], [26.8, M2, 3], [26.8, M1 - .6], [10, M1 - .6, 1.5], [-11, M1 - .6]], OUT = [[5.9, 1.5], [5.9, 15.5], [5.2, 18.8], [-2, 19.2], [-11, 18.4, 5], [-2, 19.2], [5.2, 18.8, 2.5], [5.9, 15.5], [5.9, 1.5], [4.6, -7.4, 3.5]];
 function torch(g) { const W = [1, 1, 1], x = -.243; g.tag = [3, 12, -1, 0]; g.tube([x, .84, .036], [x, .66, .036], .015, .015, 10, W, 0, true); g.tube([x, .665, .036], [x, .625, .036], .016, .025, 12, W, 0, true); g.tag = [3, 13, -1, 0]; g.tube([x, .626, .036], [x, .622, .036], .021, .021, 12, W, 0, true); // 손전등
   g.tag = [0, 12, -1, 0]; g.box(.105, 1.245, .150, .045, .105, .028, W); g.tube([.118, 1.345, .150], [.118, 1.43, .148], .004, .003, 6, W); g.tag = [0, 13, -1, 0]; g.box(-.095, 1.285, .146, .075, .030, .008, W); } // 어깨 무전기와 이름표 자리(글자 없음)
-function mk(lap, look) {
+const HALL = { who: '경비원', xz: garXZ, y: 60.7, home: garXZ(4, 4), live: () => true, next: (me, T_) => garNext(me.x, me.z, me.y, T_, Math.abs(floorAt(T_[0], T_[1], T_[2] ?? bike.y) - 60.7) < 1) }; // 어디를 지키는가
+export function mk(lap, look, at = HALL) {
   const me = person({ F: [1 << F.cap | 1 << F.shorthair, 41, .99, .5], J: [...hex('#141d33'), .06], P: [...hex('#11151f'), .5], K: [...hex('#10182b'), 0], ...look });
   let S = null, cone = null, pool = null, gl = null, clock = 0, st = 'lap', i = 0, hold = 0, stop = 0, rT = 0, aim = null, after = null, seekT = 0, stay = 3, base = 0;
   const G = { get on() { return me.on; }, get x() { return me.x; }, get z() { return me.z; }, get st() { return st; }, sees: false, radio: false, mouth: () => [me.x, me.y + 2.0, me.z], build, reset, halt, chase, seek, hear, calm, step };
@@ -28,23 +29,23 @@ function mk(lap, look) {
     const c = new T.CylinderGeometry(1.25, .022, 5.4, 28, 6, true).translate(0, 2.7, 0).rotateX(PI / 2), p = c.attributes.position, kk = new Float32Array(p.count); for (let j = 0; j < p.count; j++) kk[j] = 1 - p.getZ(j) / 5.4; c.setAttribute('k', new T.BufferAttribute(kk, 1));
     cone = add(new T.Mesh(c, new T.ShaderMaterial({ ...o, vertexShader: V, fragmentShader: 'varying float q;varying vec3 n,e;void main(){float f=pow(abs(dot(normalize(n),normalize(e))),1.6);gl_FragColor=vec4(vec3(1.,.95,.82)*.085*q*q*f,1.);}' })));
     gl = add(new T.Mesh(new T.PlaneGeometry(.34, .34), new T.ShaderMaterial({ ...o, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;vec4 p=viewMatrix*vec4(modelMatrix[3].xyz,1.);p.xy+=position.xy;p.z+=.05;gl_Position=projectionMatrix*p;}', fragmentShader: 'varying vec2 v;void main(){float r=length(v);gl_FragColor=vec4(vec3(1.,.95,.84)*(pow(max(0.,1.-r),3.)*1.6),1.);}' }))); }
-  function reset() { st = 'lap'; i = 1; hold = 0; aim = after = null; G.sees = G.radio = false; const [a, b] = lap[0]; [me.x, me.z] = garXZ(a, b); me.y = floorAt(me.x, me.z, b > 0 ? 1e9 : 60.7); me.yaw = 0; me.v = 0; }
+  function reset() { st = 'lap'; i = 1; hold = 0; aim = after = null; G.sees = G.radio = false; const [a, b] = lap[0]; [me.x, me.z] = at.xz(a, b); me.y = floorAt(me.x, me.z, at !== HALL || b > 0 ? 1e9 : 60.7); me.yaw = 0; me.v = 0; }
   function halt(t) { if (st === 'run') return; st = 'halt'; stop = t; }
   function chase(fn, radio = true) { st = 'run'; aim = fn; G.radio = radio; after = null; }
-  function seek(x, z, fn, say, work = 3 /* 가서 머무는 초 */) { if (st === 'run' || !me.on) return false; const y = 60.7; st = 'seek'; aim = () => [x, z, y]; after = fn || null; stay = work; seekT = 0; hold = 0; if (say) talk.say('wit', '경비원', say, G.mouth); return true; }
-  function hear(x, z, r, say = '거기 누구 있어요?') { if (!me.on || st === 'run' || st === 'seek' && after || hyp(me.x - x, me.z - z) > r || Math.abs(me.y - 60.7) > 2.4) return false; return seek(x, z, null, st === 'seek' ? '' : say); }
-  function calm() { if (st === 'lap') return; st = 'lap'; aim = after = null; G.radio = false; let b = 1e9; lap.forEach((p, n) => { const [x, z] = garXZ(p[0], p[1]), d = hyp(x - me.x, z - me.z); if (d < b) { b = d; i = n; } }); }
+  function seek(x, z, fn, say, work = 3 /* 가서 머무는 초 */) { if (st === 'run' || !me.on) return false; const y = at.y; st = 'seek'; aim = () => [x, z, y]; after = fn || null; stay = work; seekT = 0; hold = 0; if (say) talk.say('wit', at.who, say, G.mouth); return true; }
+  function hear(x, z, r, say = '거기 누구 있어요?') { if (!me.on || st === 'run' || st === 'seek' && after || hyp(me.x - x, me.z - z) > r || Math.abs(me.y - at.y) > (at.tall || 2.4)) return false; return seek(x, z, null, st === 'seek' ? '' : say); }
+  function calm() { if (st === 'lap') return; st = 'lap'; aim = after = null; G.radio = false; let b = 1e9; lap.forEach((p, n) => { const [x, z] = at.xz(p[0], p[1]), d = hyp(x - me.x, z - me.z); if (d < b) { b = d; i = n; } }); }
   function hide() { S.hide(); pool.hide(); cone.visible = gl.visible = false; G.sees = false; }
   function go(x, z, v, dt) { const a = x - me.x, b = z - me.z, l = hyp(a, b), m = Math.min(l, v * dt); me.v += (v - me.v) * Math.min(1, dt * 7); if (l > .001) { me.x += a / l * m; me.z += b / l * m; me.yaw += wrap(Math.atan2(a, b) - me.yaw) * Math.min(1, dt * (v > 2 ? 10 : 5)); } me.ph += me.v * dt * (me.v > 2.4 ? 2.75 : 4.6) / me.h; return l < .25; }
   const rest = dt => { me.v *= Math.exp(-dt * 9); };
-  const next = T_ => garNext(me.x, me.z, me.y, T_, Math.abs(floorAt(T_[0], T_[1], T_[2] ?? bike.y) - 60.7) < 1); // 거쳐 갈 곳: 진입로 벽과 세워 둔 차 줄을 가로지르지 않는다
+  const next = T_ => at.next(me, T_); // 거쳐 갈 곳: 벽과 세워 둔 차 줄을 가로지르지 않는다
   function eyes() { // 불빛 끝을 벽과 차에 맞춰 자르고, 그 안에 주인공이 있는지 본다
     pool.cast(me.x, me.y + 1.55, me.z, me.y, me.yaw); const dx = bike.x - me.x, dz = bike.z - me.z, d = hyp(dx, dz); G.sees = false; if (d > (bike.car ? 15 : R0 + .5) || room.on || Math.abs(bike.y - me.y) > 3.2) return; if (d > 1.5 && Math.abs(wrap(Math.atan2(dx, dz) - me.yaw)) > HALF + .03) return;
     phys.skip = bike.car; const t = sweep(me.x, me.y + 1.62, me.z, bike.x, bike.y + (bike.car ? 1 : sight.low ? .62 : 1.25), bike.z, .04); phys.skip = null; G.sees = t * d > d - .45; }
   function step(dt, cam) {
-    if (!S) return; const C = cam.position || cam, [gx, gz] = garXZ(4, 4), far = hyp(bike.x - gx, bike.z - gz) > 150 || room.on; if (far) { if (me.on) { me.on = false; hide(); } return; } if (!me.on) { me.on = true; reset(); }
+    if (!S) return; const C = cam.position || cam, [gx, gz] = at.home, far = hyp(bike.x - gx, bike.z - gz) > 150 || room.on || !at.live(); if (far) { if (me.on) { me.on = false; hide(); } return; } if (!me.on) { me.on = true; reset(); }
     clock += dt; me.ex = me.ez = 0; const w = S.want, r = { q: w }; w.fill(0); w[12] = 1; let yaw = null;
-    if (st === 'lap') { if (hold > 0) { hold -= dt; rest(dt); yaw = base + Math.sin(clock * 1.05) * .85; } else { const p = lap[i], [x, z] = garXZ(p[0], p[1]); if (go(x, z, PACE, dt)) { if (p[2]) { hold = p[2]; base = me.yaw; } i = (i + 1) % lap.length; } } }
+    if (st === 'lap') { if (hold > 0) { hold -= dt; rest(dt); yaw = base + Math.sin(clock * 1.05) * .85; } else { const p = lap[i], [x, z] = at.xz(p[0], p[1]), o = at.back?.(me, x, z) /* 제자리로 돌아가는 중에 거칠 곳 */; if (o) go(o[0], o[1], PACE, dt); else if (go(x, z, PACE, dt)) { if (p[2]) { hold = p[2]; base = me.yaw; } i = (i + 1) % lap.length; } } }
     else if (st === 'halt') { rest(dt); yaw = Math.atan2(bike.x - me.x, bike.z - me.z); if ((stop -= dt) < 0) calm(); }
     else if (st === 'seek') { const T_ = aim(), d = hyp(T_[0] - me.x, T_[1] - me.z); seekT += dt; if (hold > 0) { rest(dt); yaw = base + Math.sin(clock * 1.5) * 1.1; if ((hold -= dt) <= 0) { const f = after; after = null; f?.(); calm(); } } else if (d < 1.1 || seekT > 45) { hold = stay; base = d > .2 ? Math.atan2(T_[0] - me.x, T_[1] - me.z) : me.yaw; } else { const [x, z] = next(T_); go(x, z, SEEK, dt); } }
     else { const T_ = aim(), d = hyp(T_[0] - me.x, T_[1] - me.z); if (d < 2.5) { rest(dt); yaw = Math.atan2(T_[0] - me.x, T_[1] - me.z); } else { const [x, z] = next(T_); go(x, z, RUN, dt); } }

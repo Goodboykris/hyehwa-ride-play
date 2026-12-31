@@ -4,12 +4,12 @@
 // - 막히면 즉시 당기고, 트이면 잠깐 기다렸다 천천히 멀어진다
 import { bike } from './bike.js';
 import { sweep, room, phys } from './phys.js';
-import { GAR, garAt } from './garhole.js';
+import { GAR, garAt } from './garhole.js'; import { CEL } from './cell.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), cl = (v, a, b) => Math.max(a, Math.min(b, v)), E = (dt, k) => 1 - Math.exp(-dt * k);
 export const ch = { yaw: 0, pitch: -.12, zoom: 1, idle: 99, drag: false, dist: 3, D: 3, open: 0, side: .36, hgt: 1.55, x: 0, y: 0, z: 0, by: 0, near: false, snap: true, shake: 0, wide: null /* 곧 탈 차: 카메라가 미리 물러난다 */ };
 export function orbit(dx, dy) { ch.idle = 0; if (bike.walk) bike.yaw -= dx; else ch.yaw -= dx; ch.pitch = cl(ch.pitch - dy, -1.15, .75); }
 export function chase(dt, out, q, eul) {
-  const low = garAt(bike.x, bike.z, bike.y) === GAR.y0 /* 천장이 낮은 지하주차장 */, w = bike.walk, C = bike.car, V = C || ch.wide, v = Math.abs(bike.v), dy = wrap(bike.yaw - ch.by); ch.by = bike.yaw; ch.idle = ch.drag ? 0 : ch.idle + dt;
+  const flr = garAt(bike.x, bike.z, bike.y), low = flr === GAR.y0 || flr === CEL.y0 /* 천장이 낮은 지하주차장과 골목 지하실 */, w = bike.walk, C = bike.car, V = C || ch.wide, v = Math.abs(bike.v), dy = wrap(bike.yaw - ch.by); ch.by = bike.yaw; ch.idle = ch.drag ? 0 : ch.idle + dt;
   if (ch.snap) { ch.yaw = bike.yaw; ch.pitch = -.12; ch.idle = 99; }
   if (w) { // 옆으로 계속 걸으면 카메라가 천천히 등 뒤로 돈다. 카메라 쪽으로 걸어올 때는 그대로 둔다
     if (ch.idle > 1.6 && v > .5) { const d = wrap(bike.face - bike.yaw); if (Math.abs(d) < 2.5) bike.yaw += Math.sin(d) * .5 * Math.min(1.5, v / 1.7) * dt; } ch.yaw = ch.by = bike.yaw;

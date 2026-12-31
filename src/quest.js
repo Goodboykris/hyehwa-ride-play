@@ -35,7 +35,7 @@ const note = (k, t, m) => { quest.msg = k; quest.msgT = t; quest.info = m; };
 // ---------- 떼기 ----------
 const can = () => quest.st === 1 && !pub.in && bike.walk && !hero.dead && !bike.air && hero.st !== 'down' && hero.st !== 'up' && hero.st !== 'hurt' && Math.abs(bike.y - SPOT.y) < 1.4 && hyp(bike.x - SPOT.x, bike.z - SPOT.z) < 1.5;
 const stop = () => { if (!quest.pulling) return; quest.pulling = false; bike.hold = false; hero.act = null; };
-function bang() { quest.noise = .4; quest.bangs++; sound.bang(); ch.shake += 5; stare = 0; law.crime(); if (quest.bangs === 1) shopSay('거기 밖에 누구야?'); else alarm(); }
+function bang() { quest.noise = .4; quest.bangs++; sound.bang(); ch.shake += 5; stare = 0; law.crime('sign'); if (quest.bangs === 1) shopSay('거기 밖에 누구야?'); else alarm(); }
 function alarm() { if (yell) return; yell = 1; quest.shop = 0; sound.sting(); quest.clean = false; shopSay(quest.st === 2 ? '야! 내 간판! 거기 서!' : '도둑이야! 간판 떼 간다!'); if (law.stars && !law.hid) { report.onShop?.(); return; } report.shop([SPOT.x, SPOT.z]); }
 function pull(dt) {
   const ok = can(), held = ok && (quest.btn || !!keys.KeyF); quest.near = ok; if (!ok && !quest.pulling && !quest.p) return;
@@ -56,8 +56,8 @@ function step(dt, cam) {
     if (w) { const d = hyp(w[0] - bike.x, w[2] - bike.z); if (d > 1.3) out = true; if (out && d < .7 && !hero.dead && !bike.air) { out = false; talk.hide(); quest.st === 3 ? give() : accept(); } if (quest.st === 0 && !quest.busy && !talk.on && d < 7 && d > 1.3 && (call -= dt) < 0) { call = 22; speak(quest.done ? '이쪽이요. 할 얘기가 있어요.' : '저기, 잠깐 이쪽으로 와 볼래요?'); } } }
   if (quest.st === 2 && quest.drop && !hero.dead && hyp(quest.drop[0] - bike.x, quest.drop[1] - bike.z) < 5 && Math.abs(bike.v) < 9) hand();
   if (quest.st && hero.dead) { stop(); if (quest.st === 2) lose(); } calm -= dt; let seen = 0;
-  if ((eye -= dt) < 0) { eye = .2; quest.eyes = quest.pulling ? others(13) : quest.st === 2 && !pub.in && !law.stars ? others(bike.walk ? 8 : bike.car && !bike.car.tk ? 16 /* 지붕 위 간판은 멀리서도 눈에 띈다 */ : 10) : 0; if ((quest.pulling || quest.st === 2 && !law.stars && !pub.in) && calm < 0 && copSees()) { calm = 6; quest.clean = false; sound.sting(); law.crime(); } }
-  seen = quest.eyes > 0 && !report.calls.length; stare = seen ? stare + dt : Math.max(0, stare - dt * .8); quest.seen = stare; const lim = quest.pulling || !bike.walk ? 1.6 : 2.6; if (stare > lim && calm < 0) { stare = 0; calm = quest.pulling ? 5 : 22; sound.sting(); law.crime(); }
+  if ((eye -= dt) < 0) { eye = .2; quest.eyes = quest.pulling ? others(13) : quest.st === 2 && !pub.in && !law.stars ? others(bike.walk ? 8 : bike.car && !bike.car.tk ? 16 /* 지붕 위 간판은 멀리서도 눈에 띈다 */ : 10) : 0; if ((quest.pulling || quest.st === 2 && !law.stars && !pub.in) && calm < 0 && copSees()) { calm = 6; quest.clean = false; sound.sting(); law.crime('sign'); } }
+  seen = quest.eyes > 0 && !report.calls.length; stare = seen ? stare + dt : Math.max(0, stare - dt * .8); quest.seen = stare; const lim = quest.pulling || !bike.walk ? 1.6 : 2.6; if (stare > lim && calm < 0) { stare = 0; calm = quest.pulling ? 5 : 22; sound.sting(); law.crime('sign'); }
   if (law.stars || report.owner > 0 && report.who) quest.clean = false;
   if (quest.st === 2) { bike.load = true; hero.pick = 0; if (hero.hp < hp - .5) harm((hp - hero.hp) * .5); hp = hero.hp; if (phys.hit > 3) harm(phys.hit * 1.6); if (quest.shop > 0 && !pub.in && (quest.shop -= dt) <= 0) alarm(); } else bike.load = false;
   if (quest.st === 2 && law.stars && !posted) { posted = true; law.posts(law.along([SPOT.x, SPOT.z], quest.drop)); } // 길목 검문은 신고가 접수된 뒤에만 깔린다. 떼기만 했을 때는 경찰이 없다

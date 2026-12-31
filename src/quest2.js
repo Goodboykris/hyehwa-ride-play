@@ -93,7 +93,7 @@ const by = (x, z, hx, hz, half) => { const a = bike.x - x, b = bike.z - z, f = M
 function sneak(dt) { // 가만히 있으면 차나 기둥 뒤로 몸을 낮춘다. 불빛에 걸리면 한 번은 경고, 그다음은 신고. 카메라에 찍히면 경비원이 확인하러 온다
   const in_ = inside() && bike.walk && free(), sp = hyp(bike.wx, bike.wz), still = in_ && !heist.pulling && !bike.air && !hero.st && !veh.job && sp < .25; if ((eye -= dt) < 0) { eye = .15; if (still && !(low > 0 || cover())) low = -1; else if (low < 0) low = 0; } if (still && low >= 0) low += dt; else if (!still) low = 0;
   if (low > .2 && !hero.act) hero.act = crouch; else if (low <= .2 && hero.act === crouch) hero.act = null;
-  if (heist.pulling && grace < 0 && copSees()) { grace = 6; heist.clean = false; law.crime(); }
+  if (heist.pulling && grace < 0 && copSees()) { grace = 6; heist.clean = false; law.crime('car'); }
   if (in_ && sp > 3 && (noise -= dt) < 0) { noise = .5; near(bike.x, bike.z, 9, '거기 누가 뛰어다녀요?'); } // 뛰면 소리가 난다
   if (hero.st !== blow) { blow = hero.st; if (blow === 'blow' && in_ && !hero.tgt) for (const p of garCars) if (p !== coupe && parkedIn(p) && by(p.x, p.z, p.dx, p.dz, p.half)) { bait = { p, t: 11 }; honk = 0; sound.crash(2.5); near(p.x, p.z, 38, '웬 차가 울려?'); break; } } // 다른 차를 걷어차면 경보가 울려 경비원이 그리로 간다
   if (in_ && cams.sees >= 0 && !yell && eyed <= 0) { spy += dt; if (spy > .85) { spy = 0; eyed = 9; warned++; sound.warn(.9); sound.sting(); if (warned > 2) caught('카메라에 다 찍혔어! 경찰 불렀습니다!'); else { note('cam', 4); nearest(bike.x, bike.z).seek(bike.x, bike.z, null, `${cams.sees + 1}번 카메라에 누가 있는데? 가 볼게.`); } } } else spy = Math.max(0, spy - dt * .6);

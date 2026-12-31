@@ -9,7 +9,7 @@ const P = [], N = [], C = [], M = [], A = [], I = [];
 const MK = [], ML = []; let nest = 0; // 부품 경계: [인덱스 시작], 부품 굵기(m, -1이면 크기에서 계산)
 const mark = (l = -1) => { if (!nest) { MK.push(I.length); ML.push(l); } };
 const mid = (a, b, c) => Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
-export const tag = { s: null /* 지하주차장 안쪽처럼 따로 표시할 면 */ };
+export const tag = { s: null /* 지하주차장·골목 지하실처럼 따로 표시할 면 */ };
 const vtx = (p, n, c, e, u, v, m, s, a, b) => { P.push(p[0], p[1], p[2]); N.push(n[0], n[1], n[2]); C.push(c[0], c[1], c[2], e); M.push(u, v, m, tag.s ?? s); A.push(a, b); return P.length / 3 - 1; };
 export const AW = 4096; const AQ = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches ? .5 : 1; let cv, cx, sx = 4, sy = 4, sh = 0, shelf = [];
 export const rec = { list: null, play: false, i: 0 };

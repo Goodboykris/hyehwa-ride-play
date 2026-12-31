@@ -24,7 +24,7 @@ vec3 room(vec2 g,vec2 cs,vec3 vd,float r,vec3 lc){ // 가짜 방 내부(인테�
  if(m==t.z){vec2 q=h.xy+vec2(r*7.,0.);float sh=step(.5,h21(vec2(floor(q.x*.7),r*9.)));vec2 b=vec2(q.x*5.,q.y*2.6);float it=h21(floor(b*vec2(1.+floor(h11(floor(b.y)+r)*2.),1.)));c*=mix(1.,.42+.55*it*step(.12,fract(b.y)),sh*step(h.y,cs.y*.22));if(h.y<-cs.y*.20)c*=.5;}
  if(m==t.y&&d.y>0.)c+=2.2*step(length((h.xz-vec2(0.,1.4))),.42);
  return c*lc*(1.15-.18*h.z);}
-void main(){float t=mod(floor(vI.w+.5),10.),FL=max(1.,floor((vI.w+.5)/10.)),sd=vI.z,L=vI.x,Ht=vI.y,u=vU.x,v=vU.y;vec3 n=normalize(vN);vec3 V=vW-cameraPosition;float dist=length(V);V/=dist;if(dot(n,V)>0.)n=-n;
+void main(){if(uGar>1.5&&gin(vW))discard; /* 골목 지하실 자리의 건물 기초 */ float t=mod(floor(vI.w+.5),10.),FL=max(1.,floor((vI.w+.5)/10.)),sd=vI.z,L=vI.x,Ht=vI.y,u=vU.x,v=vU.y;vec3 n=normalize(vN);vec3 V=vW-cameraPosition;float dist=length(V);V/=dist;if(dot(n,V)>0.)n=-n;
  vec3 c,gs=vec3(0.);float line=0.;
  if(abs(vN.y)>.3){ // 지붕
   float s1=fbm(vW.xz*.5+sd*30.);vec3 a;

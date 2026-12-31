@@ -1,7 +1,7 @@
 // 충돌: 화면에 보이는 모형의 삼각형을 그대로 쓴다. 윗면에는 올라서고 옆면에는 부딪힌다
 // 건물은 실제 외곽선, 나무·기둥은 원통, 차는 상자, 사람은 원
 import { D, H, M, mask, MW } from './world.js';
-import { GAR, garAt, garDeep, camBox } from './garhole.js';
+import { GAR, garAt, garDeep, camBox } from './garhole.js'; import { CEL, celPart } from './cell.js';
 import { list as cars, guests, own, parkedOf, signals } from './traffic.js';
 const C = 4, K = (i, j) => i * 65536 + j, tiles = new Map(), cyls = new Map(), segs = new Map(), under = new Map() /* 지하주차장 안쪽 모형: 그 안에서는 이것만 본다 */, NONE = new Map();
 const garB = (x, z) => -(x - GAR.x) * GAR.rz + (z - GAR.z) * GAR.rx;
@@ -18,7 +18,8 @@ export function addSolid(mesh, own) {
   const g = mesh.geometry, p = g.attributes.position?.array, ix = g.index?.array, am = g.attributes.aM?.array; if (!p || !ix || mesh.userData.cut === 15) return; const t0 = performance.now(), loc = new Map(), loc2 = new Map(), loc3 = new Map() /* 잎·덤불·버팀목 */;
   const n = g.index.count; for (let q = 0; q < n; q += 3) { const a = ix[q] * 3, b = ix[q + 1] * 3, c = ix[q + 2] * 3, ay = p[a + 1], by = p[b + 1], cy = p[c + 1], y0 = Math.min(ay, by, cy), y1 = Math.max(ay, by, cy), ax = p[a], bx = p[b], cx = p[c], az = p[a + 2], bz = p[b + 2], cz = p[c + 2];
     const x0 = Math.min(ax, bx, cx), x1 = Math.max(ax, bx, cx), z0 = Math.min(az, bz, cz), z1 = Math.max(az, bz, cz); if (x1 - x0 < .05 && z1 - z0 < .05 && y1 - y0 < .12 || x1 - x0 + z1 - z0 < .004) continue;
-    const gx = (ax + bx + cx) / 3, gz = (az + bz + cz) / 3, h = H(gx, gz), gg = garAt(gx, gz, 0, .6) !== null, gs = gg && am && am[ix[q] * 4 + 3] === 3, gb = gg ? garB(gx, gz) : 0, gr = gs || gg && gb > -.55; if (gr ? y0 > 65 || y0 > 62.5 && y1 < 63 /* 지하 천장·보·배관: 높이는 garAt 이 막는다 */ : gx > -232 && gx < -221 && gz > -221.5 && gz < -203 ? y0 > 66 : tower(gx, gz) ? y0 > 86 : y0 > h + 2.3 && (x1 - x0 < 6 && z1 - z0 < 6 || y0 > Math.max(h, H(ax, az), H(bx, bz), H(cx, cz)) + 2.3) && y0 > rim(gx, gz, y0, h) + 2.3 || y1 < h - .3 && y1 < H(ax, az) - .3) continue;
+    const gx = (ax + bx + cx) / 3, gz = (az + bz + cz) / 3, cp = am && am[ix[q] * 4 + 3] === 3 ? celPart(gx, gz) : 0; if (cp) { if (y0 > CEL.y0 + 1.85 && y1 < CEL.top + .1) continue; /* 천장·보: 높이는 celAt 이 막는다 */ phys.n++; for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) for (const m of cp === 1 ? [loc, loc2] : [loc2]) { const k = K(i, j); let l = m.get(k); if (!l) m.set(k, l = []); l.push(ax, ay, az, bx, by, bz, cx, cy, cz); } continue; } // 골목 지하실
+    const h = H(gx, gz), gg = garAt(gx, gz, 0, .6) !== null && gx < 0, gs = gg && am && am[ix[q] * 4 + 3] === 3, gb = gg ? garB(gx, gz) : 0, gr = gs || gg && gb > -.55; if (gr ? y0 > 65 || y0 > 62.5 && y1 < 63 /* 지하 천장·보·배관: 높이는 garAt 이 막는다 */ : gx > -232 && gx < -221 && gz > -221.5 && gz < -203 ? y0 > 66 : tower(gx, gz) ? y0 > 86 : y0 > h + 2.3 && (x1 - x0 < 6 && z1 - z0 < 6 || y0 > Math.max(h, H(ax, az), H(bx, bz), H(cx, cz)) + 2.3) && y0 > rim(gx, gz, y0, h) + 2.3 || y1 < h - .3 && y1 < H(ax, az) - .3) continue;
     if (am && am[ix[q] * 4 + 2] === 11 && y0 > h + .7) continue; // 잎은 울타리처럼 땅에 붙은 것만
     if (!gs && cellMask(ax, az) === 1 && cellMask(bx, bz) === 1 && cellMask(cx, cz) === 1) continue;
     const soft = am && (am[ix[q] * 4 + 2] === 11 || am[ix[q] * 4 + 2] !== 4 && am[ix[q] * 4 + 3] === 2.25), i0 = Math.floor(x0 / C), i1 = Math.floor(x1 / C), j0 = Math.floor(z0 / C), j1 = Math.floor(z1 / C); if ((i1 - i0) * (j1 - j0) > 400) continue; phys.n++;
