@@ -13,7 +13,7 @@ function sheet() { const c = document.createElement('canvas'); c.width = 1024; c
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
 let TX; const tex = () => TX ||= sheet();
 // ---------- 경찰관 ----------
-export function copBody() {
+export function copBody(more) { // more(g): 이 사람만 드는 물건
   dense(1); const g = new G(), t = (p, m, f = -1) => { g.tag = [p, m, f, 0]; return g; };
   // 점퍼: 허리띠에서 한 번 조이고 밑단이 골반을 덮는다
   const JK = [[.846, .150, .116], [.826, .176, .136, 0, -.002], [.842, .188, .147, 0, -.002], [.90, .188, .147, 0, -.001], [.95, .181, .141], [.985, .174, .135, 0, .001], [1.02, .178, .139, 0, .002], [1.08, .187, .146, 0, .004], [1.17, .194, .148, 0, .006], [1.25, .200, .146, 0, .006], [1.31, .200, .137, 0, .003], [1.352, .189, .117, 0, 0], [1.383, .163, .098, 0, -.004], [1.406, .125, .086, 0, -.006], [1.424, .094, .079, 0, -.005], [1.436, .080, .076, 0, -.004]];
@@ -50,7 +50,7 @@ export function copBody() {
   // 근무모(야구모자형)
   ring([[1.656, .092, .108, -.006, .02], [1.656, .0965, .1125, -.006, .02], [1.690, .098, .114, -.006, .03], [1.728, .092, .108, -.007, .05], [1.758, .071, .084, -.010, .06], [1.776, .036, .044, -.012, .06], [1.780, .002, .002, -.012, .06]], 40, 20, 11, 18);
   t(9, 18, 11); surf(g, 22, 6, (u, v) => { const a = (u - .5) * 2.2, r = v * .074 * Math.pow(Math.max(0, C(a * 1.35)), .35); return hp([S(a) * (.0955 + r * .30), 1.660 - r * .20 - .012 * S(a) ** 2 * v, -.006 + C(a) * (.1115 + r)]); }, false);
-  return g.geo(true);
+  more?.(g); return g.geo(true);
 }
 const cv = VS.replace('float yw=(sd', 'if(id==3.&&m==20.)p=rx(p,.80,.018,iK.x);float yw=(sd').replace('float g=2.1*sd*wu', 'float g=2.1*sd*max(wu,id==3.&&has(4.)?1.:0.)').replace('vHr=hair;', 'vHr=hair;if(m==0.&&(id==3.||id==4.))vC=vec3(iK.y);');
 const cf = FS.replace('void main(){', 'uniform sampler2D uT;vec4 ink(vec2 q,float x0,float w){q=clamp(q,0.,1.);return texture2D(uT,vec2(x0+q.x*w,q.y));}\nvoid main(){').replace('if(m==0.', 'if(m==0.&&(vQ.x<1.||vQ.x>8.)').replace(' vec3 L=amb(n)*1.3', ` float rfx=0.;
@@ -70,7 +70,9 @@ const cf = FS.replace('void main(){', 'uniform sampler2D uT;vec4 ink(vec2 q,floa
  if(m==19.){a=vec3(.46,.46,.45);sp=2.;}if(m==20.){a=vec3(.010)*(vL.z>.13||vQ.x<.5?1.:.6+.8*step(.5,fract(vL.z*70.)));sp=1.6;}if(m==21.){a=vec3(.006);sp=2.4;}
  vec3 L=amb(n)*1.3`).replace(' if(m==9.)c=a*2.6;', ' if(m==15.)c+=a*(.10+.9*rfx*pow(max(dot(n,V),0.),2.));if(m==21.||m==20.){vec3 r=reflect(-V,n);c+=L*(.03+.5*rim)*smoothstep(-.1,.5,r.y);}\n if(m==9.)c=a*2.6;');
 export const CAP = 16, STR = 40;
-export function copMesh(scene) { const g = copBody(), b = new T.InstancedInterleavedBuffer(new Float32Array(CAP * STR), STR).setUsage(T.DynamicDrawUsage);['iA', 'iB', 'iJ', 'iP', 'iK', 'iF', 'iQ', 'iR', 'iS', 'iT'].forEach((k, q) => g.setAttribute(k, new T.InterleavedBufferAttribute(b, 4, q * 4))); const m = reg(new T.Mesh(g, mat(cv, cf, { side: T.DoubleSide, uniforms: { uT: { value: tex() } } }))); m.frustumCulled = false; m.userData.mv = 1; m.layers.enable(1); g.instanceCount = 0; scene.add(m); return { g, b }; }
+const look = () => mat(cv, cf, { side: T.DoubleSide, uniforms: { uT: { value: tex() } } }); let one = null;
+export function copKit(more) { one ||= copBody(more); const g = new T.InstancedBufferGeometry(); g.setIndex(one.index); for (const k in one.attributes) g.setAttribute(k, one.attributes[k]); return { g, m: look() }; } // 순찰 경찰 둘이 같은 모양을 나눠 쓴다
+export function copMesh(scene) { const g = copBody(), b = new T.InstancedInterleavedBuffer(new Float32Array(CAP * STR), STR).setUsage(T.DynamicDrawUsage);['iA', 'iB', 'iJ', 'iP', 'iK', 'iF', 'iQ', 'iR', 'iS', 'iT'].forEach((k, q) => g.setAttribute(k, new T.InterleavedBufferAttribute(b, 4, q * 4))); const m = reg(new T.Mesh(g, look())); m.frustumCulled = false; m.userData.mv = 1; m.layers.enable(1); g.instanceCount = 0; scene.add(m); return { g, b }; }
 // ---------- 순찰차: 흰 차체, 어깨선 위 파란 띠와 노란 줄, 문짝의 마크, 지붕 경광등(왼쪽 빨강·오른쪽 파랑) ----------
 const BODY = 1, GLASS = 2, HEAD_ = 3, TAIL = 4, DARK = 5, METAL = 6, BAR = 9, W3 = [1, 1, 1];
 function carGeo() { dense(2); const g = new G(), as = (id, c, fn) => { const k = g.c.length; fn(); for (let i = k; i < g.c.length; i += 4) { g.c[i] = c[0]; g.c[i + 1] = c[1]; g.c[i + 2] = c[2]; g.c[i + 3] = id; } };

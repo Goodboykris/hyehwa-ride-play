@@ -128,7 +128,7 @@ function hurt(p, B, dx, dz) { if (p.cop) return p.hurt(B, dx, dz);
   const first = !p.f || p.f.st === 'flee' || p.f.st === 'report' || p.f.st === 'won'; if (!p.f) join(p, 'guard'); const f = p.f; if (LOWST[f.st]) return false;
   if (first) { for (const q of ppl) if (q.on && !q.f && canHit(q) && q !== p && (q.lead === p || p.lead === q || q.lead && q.lead === p.lead) && Math.hypot(q.x - p.x, q.z - p.z) < 7) { join(q, 'guard', 0); q.f.cd = 1 + R(); } } // 일행도 가세한다
   f.hp -= B.dmg; f.vx = dx * (1.5 + B.dmg * .09); f.vz = dz * (1.5 + B.dmg * .09); p.yaw = Math.atan2(-dx, -dz); f.side = R() < .5 ? 1 : -1; f.t = 0; f.st = f.hp <= 0 ? 'fall' : 'hurt'; f.lay = null; f.still = false; if (f.hp <= 0) f.downs++; return true; }
-function panic(r) { for (const p of [...around(bike.x, bike.z)]) if (p.on && !p.f && !(p.look > 0) && Math.hypot(p.x - bike.x, p.z - bike.z) < r) scare(p); }
+function panic(r) { for (const p of [...around(bike.x, bike.z)]) if (p.on && !p.f && !p.led && !(p.look > 0) && Math.hypot(p.x - bike.x, p.z - bike.z) < r) scare(p); }
 function trample(p, x, z) { const f = p.f; if (!p.cop) events.crime?.('hit'); f.stomp++; f.jolt = 1; f.t = Math.min(f.t, 1); ch.shake = .55; events.hit?.(5); spark(x, p.y + .3, z, 14); panic(10); if (!p.inn && f.stomp >= (p.cop ? 5 : STOMPS)) { f.st = 'dead'; f.t = 0; f.hp = 0; cash.drop(x, p.y, z); events.dead?.(); } }
 // 벽 충돌: 서 있으면 몸통 원 하나, 쓰러지면 발끝에서 머리까지 원 넷. 벽을 등지고 쓰러지면 벽을 따라 눕게 방향을 고른다
 const STAND = [[0, .27]], LAY = [[0, .2], [.55, .24], [1.1, .26], [1.62, .2]];

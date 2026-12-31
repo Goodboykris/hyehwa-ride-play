@@ -1,7 +1,11 @@
-// 대학로11길 뒤편을 도는 자율방범대원 둘(퀘스트 3): 골목 어귀와 뒷마당에서 막힌 구석까지. 틀은 주차장 경비원(guard.js)과 같고 길만 다르다
-import { hex } from './core.js';
+// 대학로11길 뒤편을 걸어서 도는 순찰 경찰 둘(퀘스트 3): 골목 어귀와 뒷마당에서 막힌 구석까지. 틀은 주차장 경비원(guard.js)과 같고 옷과 길이 다르다
+// 알아보면(join) 신고를 거치지 않고 그 자리에서 진짜 경찰 한 조(police.js 의 take)가 되어 뒤쫓는다
 import { blocked } from './world.js';
-import { mk } from './guard.js';
+import { mk, lamp } from './guard.js';
+import { copKit } from './cop.js';
+import { law, copLook } from './police.js';
+import { events } from './fight.js';
+import { talk } from './talk.js';
 import { CEL, TOP, celZone, celNext } from './cell.js';
 const hyp = Math.hypot;
 export const MOUTH = [241, 270.6]; // 골목 어귀: 대학로11길
@@ -15,8 +19,13 @@ export function lane(x, z, T) { // 벽을 돌아 T 로 가는 다음 자리
   for (const [i, k] of E) { const u = N[k][0] - N[i][0], v = N[k][1] - N[i][1], s = Math.max(0, Math.min(1, ((x - N[i][0]) * u + (z - N[i][1]) * v) / (u * u + v * v))); if (hyp(N[i][0] + u * s - x, N[i][1] + v * s - z) < .8) { pick(i); pick(k); } }
   if (b < 0) N.forEach((n, i) => { if (clear(x, z, n[0], n[1])) pick(i); }); if (b < 0) b = near(x, z); return D[b] === 0 && hyp(N[b][0] - x, N[b][1] - z) < .3 ? T : N[b]; }
 export function wayTo(me, T, low = celZone(T[0], T[1], T[2] ?? 1e9)) { const f = celZone(me.x, me.z, me.y); if (f < 3) return celNext(me.x, me.z, me.y, T, low); if (low === 3) return lane(me.x, me.z, T); return hyp(me.x - TOP[0], me.z - TOP[1]) < .9 ? celNext(me.x, me.z, me.y, T, low) : lane(me.x, me.z, TOP); }
-export const watch = { on: false }; // 교수를 데려오는 동안만 순찰을 돈다
-const AT = { who: '방범대원', xz: (x, z) => [x, z], y: CEL.y0, tall: 5, home: MOUTH, live: () => watch.on, next: wayTo, back: (me, x, z) => celZone(me.x, me.z, me.y) < 3 ? celNext(me.x, me.z, me.y, [x, z], 3) : clear(me.x, me.z, x, z) ? null : lane(me.x, me.z, [x, z]) };
-const look = { J: [...hex('#94a021'), .06], P: [...hex('#1c2029'), .4], K: [...hex('#1a2540'), 0] }; // 형광 조끼 빛깔
+export const watch = { on: false /* 교수를 데려오는 동안만 순찰을 돈다 */, out: false /* 알아보고 뒤쫓는 중: 순찰 자리는 비어 있다 */ };
+const AT = { who: '경찰', tone: 'cop', more: lamp, kit: copKit, xz: (x, z) => [x, z], y: CEL.y0, tall: 5, home: MOUTH, live: () => watch.on && !watch.out, next: wayTo, back: (me, x, z) => celZone(me.x, me.z, me.y) < 3 ? celNext(me.x, me.z, me.y, [x, z], 3) : clear(me.x, me.z, x, z) ? null : lane(me.x, me.z, [x, z]) };
+
 const YARD = [[256.5, 244, 2.5], [250, 245], [245.5, 250.25], [245, 251.75], [242.25, 253.5], [237, 255, 3], [242.25, 253.5], [245, 251.75], [245.5, 250.25], [250, 245, 1.5]], ROAD = [[261.5, 266, 2.5], [252, 269.3], [241, 270], [240.75, 264.75], [238, 257.6, 2.5], [240.75, 264.75], [241, 270, 1.5], [252, 269.3]];
-export const wards = [mk(YARD, { h: .99, w: 1.08, ...look }, AT), mk(ROAD, { h: 1.02, w: 1.0, ...look }, AT)];
+export const wards = [mk(YARD, copLook(0), AT), mk(ROAD, copLook(1), AT)];
+export function join(q, say) { // q 가 알아봤다: 둘 다 뒤쫓는다
+  if (watch.out || !q?.on) return null; const L = [q, ...wards.filter(o => o !== q && o.on)], u = law.take(L.map(o => ({ x: o.x, z: o.z, y: o.me.y, yaw: o.me.yaw, i: wards.indexOf(o) }))); if (!u) return null; watch.out = true; const p = u.men[0]; if (say) talk.say('cop', '경찰', say, () => [p.x, p.y + 2.05, p.z]); return p; }
+for (const o of wards) { o.me.cop = true; o.me.hurt = (B, dx, dz) => { const p = join(o, '경찰을 때려? 거기 서!'); return p ? p.hurt(B, dx, dz) : false; }; } // 먼저 때리거나 차로 치면 바로 쫓아온다
+events.patrol = () => { const q = watch.on && !watch.out && wards.find(o => o.sees); return !!(q && join(q, '거기! 지금 뭐 하는 겁니까!')); }; // 불빛 안에서 사고를 치면
+law.walkers = wards;
